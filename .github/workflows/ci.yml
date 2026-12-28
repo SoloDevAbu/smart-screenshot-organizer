@@ -191,6 +191,7 @@ jobs:
       - name: Check that the app has no internet permission
         run: scripts/ci/check-permissions.sh build/app.apk
       - name: Run the app offline on an emulator
+        timeout-minutes: 15
         run: scripts/ci/e2e-android.sh build/app.apk
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -229,6 +230,7 @@ jobs:
           path: build/ios
           key: ios-app-${{ steps.fingerprint.outputs.hash }}
       - name: Run the app on a simulator
+        timeout-minutes: 20
         run: scripts/ci/e2e-ios.sh build/app.app
       # Pull requests skip this job when they find this marker, so only success may write it.
       - run: mkdir -p build/passed && touch build/passed/ios-passed

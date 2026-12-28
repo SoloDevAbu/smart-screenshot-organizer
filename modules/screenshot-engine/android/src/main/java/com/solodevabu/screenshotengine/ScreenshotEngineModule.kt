@@ -25,12 +25,16 @@ class ScreenshotEngineModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
 
+  /** Images bundled with the app have only a resource name as their address in release builds. */
+  private fun address(uri: String): Uri =
+    Uri.parse(if (':' in uri) uri else "android.resource://${context.packageName}/drawable/$uri")
+
   override fun definition() = ModuleDefinition {
     Name("ScreenshotEngine")
 
     AsyncFunction("processImage") Coroutine { uri: String ->
       val image = withContext(Dispatchers.Default) {
-        ImageProcessor(context).use { it.process(Uri.parse(uri)) }
+        ImageProcessor(context).use { it.process(address(uri)) }
       }
       return@Coroutine mapOf(
         "text" to image.text,
