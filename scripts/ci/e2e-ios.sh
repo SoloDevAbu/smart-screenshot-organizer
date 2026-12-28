@@ -12,7 +12,8 @@ device=$(xcrun simctl list devices available --json |
 step "Starting simulator $device"
 xcrun simctl boot "$device"
 install_maestro
-limit 420 xcrun simctl bootstatus "$device" -b
+# Usually 2 minutes, but busy Macs have needed 9.
+limit 720 xcrun simctl bootstatus "$device" -b
 step "Installing the app"
 limit 120 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
