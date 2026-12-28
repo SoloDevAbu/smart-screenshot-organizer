@@ -1,0 +1,25 @@
+appId: com.solodevabu.screenshotorganizer
+name: Search understands words and filters
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Library
+    timeout: 60000
+- tapOn: Search
+- extendedWaitUntil:
+    visible: Find any screenshot
+    timeout: 20000
+- tapOn: { id: search-field }
+- inputText: payments last month
+- extendedWaitUntil:
+    visible: 0 results · also matching last month, Payments
+    timeout: 20000
+- assertVisible: Nothing found
+- takeScreenshot: search-nothing-found
+- tapOn: Clear search
+- assertVisible: Find any screenshot
+- tapOn: Last 30 days
+- extendedWaitUntil:
+    visible: 0 results
+    timeout: 20000

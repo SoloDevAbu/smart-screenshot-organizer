@@ -1,6 +1,7 @@
 import { drainResults, processPending, scheduleBackgroundWork } from '@engine';
 import { saveIndexResults } from '@/db/screenshots';
 import type { Database } from '@/db/types';
+import { organizePending } from '@/features/organize/organize';
 
 /** Small enough that new results become searchable while a long queue is still running. */
 const BATCH = 20;
@@ -8,7 +9,10 @@ const BATCH = 20;
 let running: Promise<void> | null = null;
 
 async function run(db: Database): Promise<void> {
-  const save = () => drainResults((results) => saveIndexResults(db, results));
+  const save = async () => {
+    await drainResults((results) => saveIndexResults(db, results));
+    await organizePending(db);
+  };
   await save();
   let finished = 0;
   do {
