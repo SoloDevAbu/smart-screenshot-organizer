@@ -1,0 +1,133 @@
+/** @jest-environment node */
+import { openTestDatabase } from '@/test/node-database';
+
+import { DatabaseTooNewError, migrate, MIGRATIONS } from './migrations';
+import { countScreenshots, saveIndexResults, searchScreenshots } from './screenshots';
+import { toFtsQuery } from './search-query';
+import type { Database } from './types';
+
+let db: Database;
+let close: () => void;
+
+beforeEach(async () => {
+  ({ db, close } = await openTestDatabase());
+});
+afterEach(() => close());
+
+const version = async () =>
+  (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []))?.user_version;
+
+const add = (id: number, takenAt = id) =>
+  db.write((tx) =>
+    tx.runAsync('INSERT INTO screenshots (id, uri, taken_at) VALUES (?, ?, ?)', [
+      id,
+      `file:///${id}.png`,
+      takenAt,
+    ]),
+  );
+
+const result = (id: number, text: string) => ({
+  id,
+  text,
+  hash: 'ffffffffffffffff',
+  width: 1080,
+  height: 2400,
+  error: null,
+});
+
+describe('migrate', () => {
+  it('creates the newest schema and can run again', async () => {
+    await migrate(db);
+    await migrate(db);
+    expect(await version()).toBe(MIGRATIONS.length);
+    expect(await db.getAllAsync('PRAGMA foreign_key_check', [])).toEqual([]);
+  });
+
+  it('keeps data and the old version when an upgrade fails', async () => {
+    await migrate(db);
+    await add(1);
+    const broken = [...MIGRATIONS, 'DELETE FROM screenshots; SELECT * FROM missing;'];
+    await expect(migrate(db, broken)).rejects.toThrow('missing');
+    expect(await version()).toBe(MIGRATIONS.length);
+    expect(await countScreenshots(db)).toBe(1);
+  });
+
+  it('refuses a database from a newer app', async () => {
+    await migrate(db, [...MIGRATIONS, 'SELECT 1;']);
+    await expect(migrate(db)).rejects.toThrow(DatabaseTooNewError);
+  });
+});
+
+describe('write', () => {
+  beforeEach(() => migrate(db));
+
+  it('runs transactions one at a time and undoes only the failed one', async () => {
+    const outcomes = await Promise.allSettled([
+      add(1),
+      db.write(async (tx) => {
+        await tx.runAsync('DELETE FROM screenshots', []);
+        throw new Error('stop');
+      }),
+      add(2),
+    ]);
+    expect(outcomes.map((o) => o.status)).toEqual(['fulfilled', 'rejected', 'fulfilled']);
+    expect(await countScreenshots(db)).toBe(2);
+  });
+
+  it('removes everything attached to a deleted screenshot', async () => {
+    await add(1);
+    await db.write(async (tx) => {
+      await tx.execAsync(`
+        INSERT INTO tags VALUES (1, 'Work');
+        INSERT INTO screenshot_tags VALUES (1, 1);
+        INSERT INTO entities (screenshot_id, kind, value, label) VALUES (1, 'url', 'a', 'a');
+        INSERT INTO reminders (screenshot_id, fire_at) VALUES (1, 5);
+        DELETE FROM screenshots WHERE id = 1;
+      `);
+    });
+    for (const table of ['screenshot_tags', 'entities', 'reminders']) {
+      expect(await db.getAllAsync(`SELECT * FROM ${table}`, [])).toEqual([]);
+    }
+  });
+});
+
+describe('search', () => {
+  beforeEach(async () => {
+    await migrate(db);
+    for (const id of [1, 2, 3]) await add(id);
+    await saveIndexResults(db, [
+      result(1, 'Payment successful to Corner Bookshop'),
+      result(2, 'Boarding pass for Café Airlines'),
+      { id: 3, error: 'Not a readable image' },
+    ]);
+  });
+
+  const ids = async (query: string) => (await searchScreenshots(db, query)).map((row) => row.id);
+
+  it('matches unfinished words, any case and missing accents', async () => {
+    expect(await ids('PAY book')).toEqual([1]);
+    expect(await ids('cafe')).toEqual([2]);
+    expect(await ids('payment airlines')).toEqual([]);
+  });
+
+  it('follows changed and deleted text', async () => {
+    await saveIndexResults(db, [result(1, 'Something else')]);
+    expect(await ids('payment')).toEqual([]);
+    await db.write((tx) => tx.runAsync('DELETE FROM screenshots WHERE id = 1', []));
+    expect(await ids('something')).toEqual([]);
+    await db.write((tx) =>
+      tx.execAsync("INSERT INTO screenshots_fts (screenshots_fts) VALUES ('integrity-check')"),
+    );
+  });
+
+  it('treats search operators as plain words', async () => {
+    expect(toFtsQuery('a" OR b* NEAR(')).toBe('"a"* "OR"* "b"* "NEAR"*');
+    expect(await ids('"*(')).toEqual([]);
+    expect(await ids('payment" OR "cafe')).toEqual([]);
+  });
+
+  it('records failures', async () => {
+    const row = await db.getFirstAsync('SELECT status FROM screenshots WHERE id = 3', []);
+    expect(row).toEqual({ status: 2 });
+  });
+});

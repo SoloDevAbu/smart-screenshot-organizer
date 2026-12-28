@@ -1,0 +1,41 @@
+/** @jest-environment node */
+import { drainResults, processPending, type IndexResult } from '@engine';
+import { migrate } from '@/db/migrations';
+import { searchScreenshots } from '@/db/screenshots';
+import { openTestDatabase } from '@/test/node-database';
+
+import { catchUp } from './catch-up';
+
+const finished = (id: number, text: string): IndexResult => ({
+  id,
+  text,
+  hash: '0'.repeat(16),
+  width: 1,
+  height: 1,
+  error: null,
+});
+
+it('stores earlier background results before and new ones after processing', async () => {
+  const { db, close } = await openTestDatabase();
+  await migrate(db);
+  await db.write((tx) =>
+    tx.execAsync("INSERT INTO screenshots (id, uri, taken_at) VALUES (1, 'a', 1), (2, 'b', 2)"),
+  );
+  let waiting = [finished(1, 'from the background')];
+  jest.mocked(drainResults).mockImplementation(async (save) => {
+    const results = waiting;
+    waiting = [];
+    await save(results);
+    return results.length;
+  });
+  jest.mocked(processPending).mockImplementation(async () => {
+    waiting = [finished(2, 'from the foreground')];
+    return 1;
+  });
+
+  await Promise.all([catchUp(db), catchUp(db)]);
+
+  expect(processPending).toHaveBeenCalledTimes(1);
+  expect((await searchScreenshots(db, 'from')).map((row) => row.id)).toEqual([2, 1]);
+  close();
+});

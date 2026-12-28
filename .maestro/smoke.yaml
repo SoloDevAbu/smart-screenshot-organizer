@@ -1,0 +1,22 @@
+appId: com.solodevabu.screenshotorganizer
+name: Tabs open and text recognition works on the device
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: No screenshots yet
+    timeout: 60000
+- takeScreenshot: library
+- tapOn: Search
+- assertVisible: Find any screenshot
+- tapOn: Collections
+- assertVisible: No collections yet
+- tapOn: Settings
+- assertVisible: Everything stays on this phone
+- scrollUntilVisible:
+    element: { id: engine-check }
+- tapOn: { id: engine-check }
+- extendedWaitUntil:
+    visible: Working\. Read in .*
+    timeout: 60000
+- takeScreenshot: engine-check

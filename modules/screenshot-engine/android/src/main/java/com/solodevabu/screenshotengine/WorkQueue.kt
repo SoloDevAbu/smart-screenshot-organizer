@@ -1,0 +1,139 @@
+package com.solodevabu.screenshotengine
+
+import java.io.File
+import java.io.RandomAccessFile
+
+/**
+ * A crash-safe queue kept in plain files, so background work never opens the app's database.
+ *
+ * Work is claimed by moving a cursor through `pending`, and results are appended to `results`,
+ * which JavaScript reads page by page. Only one line is held in memory at a time. After a crash the
+ * same image may be done twice, but none is lost.
+ */
+class WorkQueue(private val dir: File) {
+  data class Claim(val id: Long, val uri: String, val attempt: Int, internal val from: Long, internal val to: Long)
+  data class Page(val lines: List<String>, val from: Long, val to: Long)
+
+  private data class Cursor(val offset: Long, val attempts: Int)
+
+  private val pending = File(dir, "pending")
+  private val pendingCursor = File(dir, "pending.cursor")
+  private val results = File(dir, "results")
+  private val resultsCursor = File(dir, "results.cursor")
+
+  fun enqueue(items: List<Pair<Long, String>>) = synchronized(LOCK) {
+    if (items.isEmpty()) return@synchronized
+    require(items.none { (_, uri) -> uri.any { it == '\n' || it == '\t' } }) { "Invalid image address" }
+    append(pending, items.joinToString("") { (id, uri) -> "$id\t$uri\n" })
+  }
+
+  /** The next image, or null when the queue is empty. `attempt` grows when earlier tries crashed. */
+  fun claim(): Claim? = synchronized(LOCK) {
+    while (true) {
+      val cursor = readCursor(pendingCursor)
+      val (line, end) = readLine(pending, cursor.offset) ?: run {
+        pending.delete()
+        pendingCursor.delete()
+        return null
+      }
+      val tab = line.indexOf('\t')
+      val id = if (tab > 0) line.substring(0, tab).toLongOrNull() else null
+      if (id == null) {
+        writeCursor(pendingCursor, Cursor(end, 0))
+        continue
+      }
+      writeCursor(pendingCursor, Cursor(cursor.offset, cursor.attempts + 1))
+      return Claim(id, line.substring(tab + 1), cursor.attempts + 1, cursor.offset, end)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    null
+  }
+
+  fun complete(claim: Claim, resultLine: String) = synchronized(LOCK) {
+    append(results, resultLine + "\n")
+    writeCursor(pendingCursor, Cursor(claim.to, 0))
+  }
+
+  /** Gives the image back after an orderly stop, which must not count as a crash. */
+  fun release(claim: Claim) = synchronized(LOCK) {
+    writeCursor(pendingCursor, Cursor(claim.from, claim.attempt - 1))
+  }
+
+  fun readResults(limit: Int): Page = synchronized(LOCK) {
+    val from = readCursor(resultsCursor).offset
+    val lines = ArrayList<String>()
+    var to = from
+    while (lines.size < limit) {
+      val (line, end) = readLine(results, to) ?: break
+      lines.add(line)
+      to = end
+    }
+    Page(lines, from, to)
+  }
+
+  fun acknowledge(from: Long, to: Long) = synchronized(LOCK) {
+    if (readCursor(resultsCursor).offset != from) return@synchronized
+    if (to >= results.length()) {
+      results.delete()
+      resultsCursor.delete()
+    } else {
+      writeCursor(resultsCursor, Cursor(to, 0))
+    }
+  }
+
+  private fun append(file: File, text: String) {
+    dir.mkdirs()
+    RandomAccessFile(file, "rw").use {
+      // A crash can leave half a line behind. Drop it, or it would merge with the next one.
+      it.setLength(endOfLastLine(it))
+      it.seek(it.length())
+      it.write(text.toByteArray())
+    }
+  }
+
+  private fun endOfLastLine(file: RandomAccessFile): Long {
+    var end = file.length()
+    while (end > 0) {
+      file.seek(end - 1)
+      if (file.read() == '\n'.code) return end
+      end--
+    }
+    return 0
+  }
+
+  /** The line starting at [offset] and where the next one starts. Null if no complete line is left. */
+  private fun readLine(file: File, offset: Long): Pair<String, Long>? {
+    if (offset >= file.length()) return null
+    file.inputStream().use { stream ->
+      stream.channel.position(offset)
+      val input = stream.buffered()
+      val bytes = java.io.ByteArrayOutputStream()
+      while (true) {
+        val byte = input.read()
+        if (byte < 0) return null
+        if (byte == '\n'.code) return bytes.toString("UTF-8") to offset + bytes.size() + 1
+        bytes.write(byte)
+      }
+    }
+    @Suppress("UNREACHABLE_CODE")
+    return null
+  }
+
+  private fun readCursor(file: File): Cursor {
+    val parts = if (file.exists()) file.readText().split(' ') else emptyList()
+    return Cursor(parts.getOrNull(0)?.toLongOrNull() ?: 0, parts.getOrNull(1)?.toIntOrNull() ?: 0)
+  }
+
+  private fun writeCursor(file: File, cursor: Cursor) {
+    dir.mkdirs()
+    val next = File(dir, "${file.name}.tmp")
+    next.writeText("${cursor.offset} ${cursor.attempts}")
+    check(next.renameTo(file)) { "Could not save queue position" }
+  }
+
+  companion object {
+    /** An image that has crashed the app this many times is skipped. */
+    const val MAX_ATTEMPTS = 3
+    private val LOCK = Any()
+  }
+}
