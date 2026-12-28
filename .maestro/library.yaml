@@ -25,7 +25,9 @@ name: Photo access brings in the screenshots and their text
     element: { id: copy-text }
     timeout: 60000
 - assertVisible: (?s).*Corner Bookshop.*
-- tapOn: { id: copy-text }
+# To the end of the page, because the button can still be behind the system's own buttons.
+- scroll
+- tapOn: { id: copy-text, waitToSettleTimeoutMs: 500 }
 - assertVisible: Copied
 - takeScreenshot: library-text
 - scrollUntilVisible:
