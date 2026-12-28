@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["PrivateVaultModule"] },
+  "android": { "modules": ["com.solodevabu.privatevault.PrivateVaultModule"] }
+}

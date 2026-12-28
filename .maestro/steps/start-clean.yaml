@@ -1,0 +1,8 @@
+appId: com.solodevabu.screenshotorganizer
+name: Start the app as if it was just installed
+---
+# Stopped first on purpose. When Android clears the data of an app that is still on the screen, it
+# removes the app's window and ends the app again a second later, which can hit the new start.
+- stopApp
+- launchApp:
+    clearState: true

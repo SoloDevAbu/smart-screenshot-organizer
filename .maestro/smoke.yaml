@@ -1,8 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Tabs open and text recognition works on the device
 ---
-- launchApp:
-    clearState: true
+- runFlow: steps/start-clean.yaml
 - extendedWaitUntil:
     visible: No screenshots yet
     timeout: 60000

@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+
+import { Body, Button } from '@/components/ui';
+import { copySecret } from '@vault';
+
+import { LinkButton, VaultErrorText } from './vault-ui';
+
+const CODE_SIZE = 28;
+
+/** "ABCD-EFGH-…", which is easier to write down. The vault ignores the dashes. */
+export const formatCode = (code: string) => code.match(/.{1,4}/g)?.join('-') ?? '';
+
+export function RecoveryCode({ code }: { code: string }) {
+  const [isCopied, setCopied] = useState(false);
+  const formatted = formatCode(code);
+  return (
+    <View className="gap-1">
+      <Text
+        testID="recovery-code"
+        selectable
+        className="text-xl font-semibold tracking-wider text-ink dark:text-ink-dark"
+      >
+        {formatted}
+      </Text>
+      <LinkButton
+        label={isCopied ? 'Copied' : 'Copy code'}
+        onPress={() => void copySecret(formatted).then(() => setCopied(true))}
+      />
+    </View>
+  );
+}
+
+export function RecoveryCodeForm({
+  label,
+  isBusy,
+  onSubmit,
+}: {
+  label: string;
+  isBusy: boolean;
+  onSubmit: (code: string) => void;
+}) {
+  const [code, setCode] = useState('');
+  const size = code.replace(/[^0-9a-z]/gi, '').length;
+  return (
+    <View className="gap-3">
+      <TextInput
+        testID="recovery-code-input"
+        accessibilityLabel="Recovery code"
+        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+        placeholderTextColor="#6B7280"
+        value={code}
+        onChangeText={setCode}
+        autoCapitalize="characters"
+        autoComplete="off"
+        autoCorrect={false}
+        multiline
+        className="min-h-12 rounded-xl border border-muted p-3 text-lg text-ink dark:border-muted-dark dark:text-ink-dark"
+      />
+      <Body>
+        {size === CODE_SIZE ? 'All characters entered.' : `${size} of ${CODE_SIZE} characters`}
+      </Body>
+      <VaultErrorText />
+      <Button label={label} busy={isBusy} onPress={() => onSubmit(code)} />
+    </View>
+  );
+}
