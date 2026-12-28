@@ -1,12 +1,9 @@
 import { setStringAsync } from 'expo-clipboard';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { Body, Button, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
-
-/** Long enough to be read out by a screen reader. */
-const COPIED_MS = 5000;
 
 const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
   [ScreenshotStatus.Pending]: 'Not read yet. The app is working through your screenshots.',
@@ -18,17 +15,11 @@ const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
 
 /** The recognized text, with a button to copy all of it. Parts can be selected by hand. */
 export function ScreenshotText({ row }: { row: ScreenshotRow }) {
-  const [isCopied, setIsCopied] = useState(false);
-
-  useEffect(() => {
-    if (!isCopied) return;
-    const timer = setTimeout(() => setIsCopied(false), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [isCopied]);
+  const [copied, setCopied] = useState<string | null>(null);
 
   const copy = async () => {
     await setStringAsync(row.text);
-    setIsCopied(true);
+    setCopied(row.text);
   };
   return (
     <Card title="Text">
@@ -45,7 +36,7 @@ export function ScreenshotText({ row }: { row: ScreenshotRow }) {
           </Text>
           <Button
             testID="copy-text"
-            label={isCopied ? 'Copied' : 'Copy text'}
+            label={copied === row.text ? 'Copied' : 'Copy text'}
             onPress={() => void copy()}
           />
         </>
