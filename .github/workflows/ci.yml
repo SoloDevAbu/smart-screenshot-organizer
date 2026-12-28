@@ -217,8 +217,9 @@ jobs:
     name: iPhone
     needs: checks
     if: github.event_name != 'pull_request' || needs.checks.outputs.ios_changed == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Apple-chip Macs are so scarce on GitHub that jobs are cancelled while they wait for one.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -231,16 +232,16 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/ios
-          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+          key: ios-app-${{ runner.arch }}-${{ steps.fingerprint.outputs.hash }}
       - if: steps.app.outputs.cache-hit == 'true'
         run: scripts/ci/repack.sh ios
       - if: steps.app.outputs.cache-hit != 'true'
-        run: scripts/ci/build-ios.sh
+        run: scripts/ci/build-ios.sh simulator
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/ios
-          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+          key: ios-app-${{ runner.arch }}-${{ steps.fingerprint.outputs.hash }}
       - name: Run the app on a simulator
         timeout-minutes: 20
         run: scripts/ci/e2e-ios.sh build/app.app
@@ -257,6 +258,37 @@ jobs:
           path: build/results
           if-no-files-found: ignore
           retention-days: 7
+
+  ios-device:
+    name: iPhone (real device build)
+    needs: checks
+    if: github.event_name != 'pull_request' || needs.checks.outputs.ios_changed == 'true'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      # The same native code compiles only once.
+      - id: marker
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/ios-device
+          key: ios-device-${{ steps.fingerprint.outputs.hash }}
+          lookup-only: true
+      - if: steps.marker.outputs.cache-hit != 'true'
+        run: |
+          scripts/ci/build-ios.sh device
+          mkdir -p build/passed && touch build/passed/ios-device
+      - if: steps.marker.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/ios-device
+          key: ios-device-${{ steps.fingerprint.outputs.hash }}
 
   size:
     name: Android download size
@@ -284,7 +316,7 @@ jobs:
   passed:
     name: All checks passed
     if: always()
-    needs: [checks, security, codeql, codeql-kotlin, android, ios, size]
+    needs: [checks, security, codeql, codeql-kotlin, android, ios, ios-device, size]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -299,6 +331,6 @@ jobs:
             to_entries | map(select(
               .value.result != "success" and
               ((.value.result == "skipped" and $pr and
-                (.key == "size" or (.key == "ios" and $ios == "false") or
+                (.key == "size" or ((.key | startswith("ios")) and $ios == "false") or
                   (.key == "codeql-kotlin" and $kotlin == "false"))) | not)
             ) | "\(.key): \(.value.result)") | if length > 0 then (., halt_error) else "ok" end'
