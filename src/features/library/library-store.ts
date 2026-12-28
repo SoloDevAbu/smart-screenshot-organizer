@@ -53,19 +53,21 @@ export const loadMore = coalesce(async () => {
 
 /** Compares the phone's photos with the library, unless nothing changed since the last time. */
 async function sync(db: Database, access: PhotoAccess): Promise<boolean> {
-  const isComplete = access === 'all';
+  const isEverythingShared = access === 'all';
+  // After a problem, what is shown and queued can be older than what is stored.
+  const { hasFailed } = useLibrary.getState();
   // Read before the photos, so that a change in between is noticed the next time. A changed
   // selection of photos does not change this value.
-  const state = isComplete ? await getLibraryState() : null;
-  if (state !== null && state === (await getSetting(db, LAST_STATE))) return false;
+  const state = isEverythingShared ? await getLibraryState() : null;
+  if (!hasFailed && state !== null && state === (await getSetting(db, LAST_STATE))) return false;
   const result = await syncLibrary(db, {
-    json: await listOnPhone(),
+    ...(await listOnPhone()),
     uriPrefix: URI_PREFIX,
-    isComplete,
+    isEverythingShared,
   });
+  if (result.hasChanged || hasFailed) await reloadLibrary(db);
   await setSetting(db, LAST_STATE, state);
-  if (result.hasChanged) await reloadLibrary(db);
-  return result.needsIndexing;
+  return result.needsIndexing || hasFailed;
 }
 
 let isListening = false;

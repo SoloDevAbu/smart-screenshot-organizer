@@ -38,12 +38,14 @@ beforeEach(async () => {
   close = opened.close;
   await migrate(mockDatabase);
   jest.mocked(getLibraryState).mockResolvedValue('one');
-  jest.mocked(listScreenshots).mockResolvedValue(
-    JSON.stringify([
-      ['1', november, 1, 1080, 2400, 10],
-      ['2', december, 1, 1080, 2400, 20],
+  jest.mocked(listScreenshots).mockResolvedValue({
+    items: JSON.stringify([
+      ['1', november, 1, 1080, 2400, 10, ''],
+      ['2', december, 1, 1080, 2400, 20, ''],
     ]),
-  );
+    volumes: [''],
+    index: 'a',
+  });
 });
 afterEach(() => close());
 

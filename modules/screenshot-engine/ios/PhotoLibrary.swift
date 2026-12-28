@@ -23,10 +23,11 @@ enum PhotoLibrary {
     return data?.base64EncodedString()
   }
 
-  /// Every screenshot as a JSON list of [id, taken, modified, width, height, bytes], times in
-  /// milliseconds. SQLite reads it as it is, so large libraries cost JavaScript almost no memory.
-  /// The size in bytes is null: iOS only tells it when the image is read.
-  static func list() throws -> String {
+  /// `items` is every screenshot as a JSON list of [id, taken, modified, width, height, bytes,
+  /// volume], times in milliseconds. SQLite reads it as it is, so large libraries cost JavaScript
+  /// almost no memory. The size in bytes is null: iOS only tells it when the image is read. Memory
+  /// cards and a changing index exist only on Android, so there is one nameless volume.
+  static func list() throws -> [String: Any] {
     guard canRead else { throw NoAccess() }
     let options = PHFetchOptions()
     options.predicate = NSPredicate(
@@ -37,9 +38,9 @@ enum PhotoLibrary {
       let modified = milliseconds(asset.modificationDate ?? asset.creationDate)
       // Ids are letters, digits, dashes and slashes, so they need no escaping.
       rows.append(
-        "[\"\(asset.localIdentifier)\",\(taken),\(modified),\(asset.pixelWidth),\(asset.pixelHeight),null]")
+        "[\"\(asset.localIdentifier)\",\(taken),\(modified),\(asset.pixelWidth),\(asset.pixelHeight),null,\"\"]")
     }
-    return "[\(rows.joined(separator: ","))]"
+    return ["items": "[\(rows.joined(separator: ","))]", "index": "", "volumes": [""]]
   }
 
   /// Those of `ids` that are still in the library.
@@ -67,13 +68,17 @@ enum PhotoLibrary {
     options.version = .current
     var result: Data?
     var isInCloud = false
+    var problem: Error?
     PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) {
       data, _, _, info in
       result = data
       isInCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
+      problem = info?[PHImageErrorKey] as? Error
     }
     if let result { return result }
-    throw isInCloud ? ImageError.onlyInCloud : ImageError.unreadable
+    if isInCloud { throw ImageError.onlyInCloud }
+    // The library had a problem, which says nothing about the image. The queue tries again.
+    throw problem ?? ImageError.unreadable
   }
 
   private static func milliseconds(_ date: Date?) -> Int {

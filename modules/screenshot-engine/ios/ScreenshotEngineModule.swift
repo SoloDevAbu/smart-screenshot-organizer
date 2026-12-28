@@ -2,6 +2,7 @@ import ExpoModulesCore
 
 struct QueueItem: Record {
   @Field var id: Int = 0
+  @Field var stamp: String = ""
   @Field var uri: String = ""
 }
 
@@ -20,7 +21,7 @@ public class ScreenshotEngineModule: Module {
       try PhotoLibrary.state()
     }
 
-    AsyncFunction("listScreenshots") { () -> String in
+    AsyncFunction("listScreenshots") { () -> [String: Any] in
       try PhotoLibrary.list()
     }
 
@@ -30,7 +31,7 @@ public class ScreenshotEngineModule: Module {
 
     // On this queue no image is in progress.
     AsyncFunction("setQueue") { (items: [QueueItem]) in
-      try WorkQueue.shared().replace(items.map { ($0.id, $0.uri) })
+      try WorkQueue.shared().replace(items.map { .init(id: $0.id, stamp: $0.stamp, uri: $0.uri) })
     }.runOnQueue(QueueRunner.dispatchQueue)
 
     AsyncFunction("hasQueuedWork") { () -> Bool in

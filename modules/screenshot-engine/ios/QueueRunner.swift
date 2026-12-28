@@ -34,18 +34,22 @@ enum QueueRunner {
   /// Vision cannot start. They end the run, and the next run tries again.
   private static func result(for claim: WorkQueue.Claim) throws -> [String: Any] {
     if claim.attempt > WorkQueue.maxAttempts {
-      return ["id": claim.id, "error": "Failed repeatedly"]
+      return failure(claim.item, "Failed repeatedly")
     }
     do {
-      let image = try ImageProcessor.process(uri: claim.uri)
+      let image = try ImageProcessor.process(uri: claim.item.uri)
       return [
-        "id": claim.id, "text": image.text, "hash": image.hash,
+        "id": claim.item.id, "stamp": claim.item.stamp, "text": image.text, "hash": image.hash,
         "width": image.width, "height": image.height, "byteSize": image.byteSize,
         "error": NSNull(),
       ]
     } catch let error as ImageError {
-      return ["id": claim.id, "error": error.localizedDescription]
+      return failure(claim.item, error.localizedDescription)
     }
+  }
+
+  private static func failure(_ item: WorkQueue.Item, _ message: String) -> [String: Any] {
+    ["id": item.id, "stamp": item.stamp, "error": message]
   }
 
   private static var isTooHot: Bool {

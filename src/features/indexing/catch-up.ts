@@ -4,9 +4,8 @@ import {
   processPending,
   scheduleBackgroundWork,
   setQueue,
-  type QueueItem,
 } from '@engine';
-import { saveIndexResults } from '@/db/screenshots';
+import { listPending, saveIndexResults } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 import { coalesce } from '@/lib/coalesce';
 
@@ -15,18 +14,15 @@ import { publishProgress } from './progress';
 /** Small enough that new results become searchable while a long queue is still running. */
 const BATCH = 20;
 
-async function save(db: Database): Promise<void> {
+/** One at a time: two at once would both remove the same page of results. */
+const save = coalesce(async (db: Database): Promise<void> => {
   const saved = await drainResults((results) => saveIndexResults(db, results));
   if (saved > 0) await publishProgress(db);
-}
+});
 
 /** Queues every screenshot that has not been read, the newest first. Resolves with how many. */
 async function fillQueue(db: Database): Promise<number> {
-  const items = await db.getAllAsync<QueueItem>(
-    `SELECT id, uri FROM screenshots WHERE status = 0 AND is_available = 1
-     ORDER BY taken_at DESC, id DESC`,
-    [],
-  );
+  const items = await listPending(db);
   if (items.length > 0) {
     await setQueue(items);
     await publishProgress(db);

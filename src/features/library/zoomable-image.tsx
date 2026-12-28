@@ -33,6 +33,14 @@ export function ZoomableImage({ uri, version, image, label, onFail }: Props) {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
 
+  // Turning the phone changes what fits, so start over.
+  const resize = (width: number, height: number) => {
+    setView({ width, height });
+    scale.set(1);
+    x.set(0);
+    y.set(0);
+  };
+
   const pinch = usePinchGesture({
     onUpdate: (event) => {
       'worklet';
@@ -78,9 +86,7 @@ export function ZoomableImage({ uri, version, image, label, onFail }: Props) {
           accessible
           accessibilityRole="image"
           accessibilityLabel={label}
-          onLayout={({ nativeEvent: { layout } }) =>
-            setView({ width: layout.width, height: layout.height })
-          }
+          onLayout={({ nativeEvent: { layout } }) => resize(layout.width, layout.height)}
         >
           <Animated.View style={[styles.fill, style]}>
             <NativeImage

@@ -1,7 +1,9 @@
 /** @jest-environment node */
+import { DatabaseSync } from 'node:sqlite';
+
 import { openTestDatabase } from '@/test/node-database';
 
-import { syncLibrary } from './library-sync';
+import { syncLibrary, type Listing } from './library-sync';
 import { migrate } from './migrations';
 import { countScreenshots, getScreenshot, listScreenshots, searchScreenshots } from './screenshots';
 import type { Database } from './types';
@@ -22,17 +24,26 @@ type Photo = [
   width: number,
   height: number,
   bytes: number | null,
+  volume: string,
 ];
-const photo = (id: number, taken = id, bytes = 1000 + id): Photo => [
+const photo = (id: number, taken = id, bytes = 1000 + id, volume = 'phone'): Photo => [
   String(id),
   taken,
   taken,
   1080,
   2400,
   bytes,
+  volume,
 ];
-const sync = (photos: Photo[], isComplete = true) =>
-  syncLibrary(db, { json: JSON.stringify(photos), uriPrefix: 'content://', isComplete });
+const sync = (photos: Photo[], options: Partial<Listing> = {}) =>
+  syncLibrary(db, {
+    items: JSON.stringify(photos),
+    volumes: ['phone'],
+    index: 'first',
+    uriPrefix: 'content://',
+    isEverythingShared: true,
+    ...options,
+  });
 const uris = async () => (await listScreenshots(db, 100)).map((row) => row.uri);
 const sql = (text: string) => db.write((tx) => tx.execAsync(text));
 
@@ -56,7 +67,7 @@ it('removes deleted screenshots, but not images from other apps', async () => {
 it('reads an edited screenshot again and keeps everything else', async () => {
   await sync([photo(1)]);
   await sql("UPDATE screenshots SET status = 1, text = 'old', is_favorite = 1");
-  await sync([['1', 1, 500, 100, 200, null]]);
+  await sync([['1', 1, 500, 100, 200, null, 'phone']]);
   expect(await getScreenshot(db, 1)).toMatchObject({
     status: 0,
     is_favorite: 1,
@@ -69,7 +80,7 @@ it('reads an edited screenshot again and keeps everything else', async () => {
 it('hides what is no longer shared and brings it back unharmed', async () => {
   await sync([photo(1), photo(2)]);
   await sql("UPDATE screenshots SET text = 'ticket', is_favorite = 1, status = 2 WHERE id = 1");
-  await sync([photo(2)], false);
+  await sync([photo(2)], { isEverythingShared: false });
   expect(await uris()).toEqual(['content://2']);
   expect(await searchScreenshots(db, 'ticket')).toEqual([]);
   expect(await countScreenshots(db)).toBe(1);
@@ -93,13 +104,51 @@ it('follows a moved screenshot to its new id', async () => {
 it('follows all screenshots when Android hands out new ids', async () => {
   await sync([photo(1, 10, 100), photo(2, 20, 200), photo(3, 30, 300)]);
   await sql("UPDATE screenshots SET text = 'shot at ' || taken_at, status = 1");
-  await sync([photo(3, 10, 100), photo(1, 20, 200), photo(2, 30, 300)]);
+  await sync([photo(3, 10, 100), photo(1, 20, 200), photo(2, 30, 300)], { index: 'second' });
   const rows = await db.getAllAsync('SELECT asset_id, text FROM screenshots ORDER BY taken_at', []);
   expect(rows).toEqual([
     { asset_id: '3', text: 'shot at 10' },
     { asset_id: '1', text: 'shot at 20' },
     { asset_id: '2', text: 'shot at 30' },
   ]);
+});
+
+it('keeps everything on a memory card that was taken out', async () => {
+  const card = photo(1, 1, 50, 'card');
+  await sync([card, photo(2)], { volumes: ['phone', 'card'] });
+  await sql("UPDATE screenshots SET is_favorite = 1, status = 1; INSERT INTO tags VALUES (1, 'a')");
+  await sql('INSERT INTO screenshot_tags SELECT id, 1 FROM screenshots');
+  await sync([]);
+  expect(await db.getAllAsync('SELECT asset_id, is_available FROM screenshots', [])).toEqual([
+    { asset_id: '1', is_available: 0 },
+  ]);
+  await sync([card], { volumes: ['phone', 'card'] });
+  expect(await listScreenshots(db, 9)).toMatchObject([
+    { asset_id: '1', is_favorite: 1, status: 1 },
+  ]);
+  expect(await db.getAllAsync('SELECT * FROM screenshot_tags', [])).toHaveLength(1);
+});
+
+it('keeps an edited screenshot even when its date and size changed', async () => {
+  await sync([photo(1, 1000)]);
+  await sql('UPDATE screenshots SET is_favorite = 1');
+  await sync([['1', 5000, 9000, 900, 900, 77, 'phone']]);
+  expect(await getScreenshot(db, 1)).toMatchObject({ is_favorite: 1, taken_at: 5000, status: 0 });
+});
+
+it('deletes nothing right after Android rebuilt its index', async () => {
+  await sync([photo(1), photo(2)]);
+  await sync([photo(1)], { index: 'second' });
+  expect(await getScreenshot(db, 2)).toMatchObject({ is_available: 0 });
+  await sync([photo(1), photo(9, 2, 1002)], { index: 'second' });
+  expect(await getScreenshot(db, 2)).toMatchObject({ is_available: 1, asset_id: '9' });
+});
+
+it('tries a moved screenshot again when its old address had failed', async () => {
+  await sync([photo(1)]);
+  await sql('UPDATE screenshots SET status = 2');
+  await sync([photo(5, 1, 1001)]);
+  expect(await getScreenshot(db, 1)).toMatchObject({ asset_id: '5', status: 0 });
 });
 
 it('does not guess when two images fit', async () => {
@@ -128,4 +177,17 @@ it('handles 10,000 screenshots quickly', async () => {
   expect(await countScreenshots(db)).toBe(10_000);
   // Generous, for slow machines. A step without an index takes many seconds.
   expect(elapsed).toBeLessThan(1500);
+});
+
+it('works while something else is being read', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const own = await openTestDatabase(sqlite);
+  await migrate(own.db);
+  const listing = { volumes: [''], index: '', uriPrefix: '', isEverythingShared: true };
+  await syncLibrary(own.db, { ...listing, items: '[["1",1,1,1,1,1,""],["2",2,2,1,1,1,""]]' });
+  const reading = sqlite.prepare('SELECT id FROM screenshots').iterate();
+  reading.next();
+  await syncLibrary(own.db, { ...listing, items: '[["1",1,1,1,1,1,""]]' });
+  expect(await countScreenshots(own.db)).toBe(1);
+  own.close();
 });

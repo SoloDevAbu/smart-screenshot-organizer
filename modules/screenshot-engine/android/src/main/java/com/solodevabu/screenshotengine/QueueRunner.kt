@@ -25,7 +25,7 @@ object QueueRunner {
   fun queue(context: Context) = WorkQueue(File(context.filesDir, "screenshot-engine"))
 
   /** Waits until no image is in progress. */
-  suspend fun replace(context: Context, items: List<Pair<Long, String>>) = running.withLock {
+  suspend fun replace(context: Context, items: List<WorkQueue.Item>) = running.withLock {
     withContext(Dispatchers.IO) { queue(context).replace(items) }
   }
 
@@ -63,16 +63,16 @@ object QueueRunner {
     queue: WorkQueue,
     claim: WorkQueue.Claim
   ): String {
-    if (claim.attempt > WorkQueue.MAX_ATTEMPTS) return failure(claim.id, "Failed repeatedly")
+    if (claim.attempt > WorkQueue.MAX_ATTEMPTS) return failure(claim.item, "Failed repeatedly")
     return try {
-      success(claim.id, processor.process(Uri.parse(claim.uri)))
+      success(claim.item, processor.process(Uri.parse(claim.item.uri)))
     } catch (error: SecurityException) {
-      if (canReadPhotos(context)) return failure(claim.id, "No access to this image")
+      if (canReadPhotos(context)) return failure(claim.item, "No access to this image")
       // All photo access was withdrawn. Keep the queue for when it is granted again.
       queue.release(claim)
       throw error
     } catch (error: IOException) {
-      failure(claim.id, error.message ?: "Not a readable image")
+      failure(claim.item, error.message ?: "Not a readable image")
     }
   }
 
@@ -90,8 +90,9 @@ object QueueRunner {
     return permissions.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
   }
 
-  private fun success(id: Long, image: ProcessedImage) = JSONObject()
-    .put("id", id)
+  private fun success(item: WorkQueue.Item, image: ProcessedImage) = JSONObject()
+    .put("id", item.id)
+    .put("stamp", item.stamp)
     .put("text", image.text)
     .put("hash", image.hash)
     .put("width", image.width)
@@ -99,8 +100,8 @@ object QueueRunner {
     .put("error", JSONObject.NULL)
     .toString()
 
-  private fun failure(id: Long, message: String) =
-    JSONObject().put("id", id).put("error", message).toString()
+  private fun failure(item: WorkQueue.Item, message: String) =
+    JSONObject().put("id", item.id).put("stamp", item.stamp).put("error", message).toString()
 
   private fun isTooHot(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false

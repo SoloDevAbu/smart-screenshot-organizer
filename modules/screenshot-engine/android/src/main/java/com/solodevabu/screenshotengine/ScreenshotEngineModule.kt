@@ -18,6 +18,9 @@ class QueueItem : Record {
   val id: Long = 0
 
   @Field
+  val stamp: String = ""
+
+  @Field
   val uri: String = ""
 }
 
@@ -57,7 +60,7 @@ class ScreenshotEngineModule : Module() {
     }
 
     AsyncFunction("setQueue") Coroutine { items: List<QueueItem> ->
-      QueueRunner.replace(context, items.map { it.id to it.uri })
+      QueueRunner.replace(context, items.map { WorkQueue.Item(it.id, it.stamp, it.uri) })
     }
 
     AsyncFunction("hasQueuedWork") {

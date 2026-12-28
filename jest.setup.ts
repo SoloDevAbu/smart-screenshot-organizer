@@ -4,7 +4,7 @@ jest.mock('@engine', () => ({
   NativeImage: 'NativeImage',
   processImage: jest.fn(),
   getLibraryState: jest.fn(async () => null),
-  listScreenshots: jest.fn(async () => '[]'),
+  listScreenshots: jest.fn(async () => ({ items: '[]', volumes: [], index: '' })),
   findExisting: jest.fn(async () => []),
   setQueue: jest.fn(async () => undefined),
   hasQueuedWork: jest.fn(async () => false),

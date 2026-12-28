@@ -28,16 +28,24 @@ object ScreenshotLibrary {
   }
 
   /**
-   * Every screenshot as a JSON list of [id, taken, modified, width, height, bytes], times in
-   * milliseconds. SQLite reads it as it is, so large libraries cost JavaScript almost no memory.
+   * `items` is every screenshot as a JSON list of [id, taken, modified, width, height, bytes,
+   * volume], times in milliseconds. SQLite reads it as it is, so large libraries cost JavaScript
+   * almost no memory.
+   *
+   * `volumes` are the storages that can be read now. Images on a memory card that was taken out are
+   * not in the list, but they still exist. `index` changes when Android rebuilt its media index: ids
+   * can belong to other images then, and the list can be incomplete for a while.
    */
-  fun list(context: Context): String {
+  fun list(context: Context): Map<String, Any> {
+    // Read first: a change while the list is read then shows up at the next sync.
+    val index = MediaStore.getVersion(context)
+    val volumes = volumes(context)
     val columns = arrayOf(
       Media._ID, Media.DATE_TAKEN, Media.DATE_ADDED, Media.DATE_MODIFIED, Media.WIDTH, Media.HEIGHT,
-      Media.SIZE
+      Media.SIZE,
+      if (hasVolumeNames) Media.VOLUME_NAME else @Suppress("DEPRECATION") Media.DATA
     )
-    @Suppress("DEPRECATION") // The replacement needs Android 10.
-    val path = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Media.RELATIVE_PATH else Media.DATA
+    val path = if (hasVolumeNames) Media.RELATIVE_PATH else @Suppress("DEPRECATION") Media.DATA
     val where = "$path LIKE ? OR ${Media.DISPLAY_NAME} LIKE ?"
     val rows = JSONArray()
     context.contentResolver
@@ -55,11 +63,25 @@ object ScreenshotLibrary {
               .put(cursor.getInt(4))
               .put(cursor.getInt(5))
               .put(cursor.getLong(6))
+              .put(cursor.getString(7).let { if (hasVolumeNames) it else volumeOf(it) })
           )
         }
       } ?: throw IllegalStateException("The photo library is not available")
-    return rows.toString()
+    return mapOf("items" to rows.toString(), "index" to index, "volumes" to volumes)
   }
+
+  private val hasVolumeNames = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
+  private fun volumes(context: Context): List<String> =
+    if (hasVolumeNames) {
+      MediaStore.getExternalVolumeNames(context).toList()
+    } else {
+      // Null stands for a storage that is not available at the moment.
+      context.getExternalFilesDirs(null).filterNotNull().map { volumeOf(it.path) }
+    }
+
+  /** "1A2B-3C4D" for "/storage/1A2B-3C4D/Pictures/a.png". */
+  private fun volumeOf(path: String?) = path?.split('/')?.getOrNull(2).orEmpty()
 
   /** Those of [assetIds] that are still in the library. */
   fun existing(context: Context, assetIds: List<String>): List<String> =

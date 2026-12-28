@@ -12,6 +12,8 @@ export interface ProcessedImage {
 export interface QueueItem {
   /** Row id in the `screenshots` table. */
   id: number;
+  /** Comes back with the result, to recognize one that is about an older version of the image. */
+  stamp: string;
   /** `file://` on both systems, `content://` on Android and `ph://` on iOS. */
   uri: string;
 }
@@ -19,11 +21,12 @@ export interface QueueItem {
 export type IndexResult =
   | (ProcessedImage & {
       id: number;
+      stamp: string;
       /** Only on iOS, where the photo library does not tell it. */
       byteSize?: number;
       error: null;
     })
-  | { id: number; error: string };
+  | { id: number; stamp: string; error: string };
 
 /** The `error` of an image that iOS has moved to iCloud. The phone may get it back later. */
 export const ONLY_IN_CLOUD = 'Only in iCloud';
@@ -35,10 +38,22 @@ interface ResultPage {
   to: number;
 }
 
+export interface PhoneListing {
+  /**
+   * Every screenshot, as the text of a JSON list for SQLite to read:
+   * `[assetId, takenAt, modifiedAt, width, height, byteSize | null, volume]`.
+   */
+  items: string;
+  /** Storages that can be read now. A memory card that was taken out is missing. */
+  volumes: string[];
+  /** Changes when Android rebuilt its media index. Asset ids can mean other images then. */
+  index: string;
+}
+
 interface NativeEngine {
   processImage(uri: string): Promise<ProcessedImage>;
   getLibraryState(): Promise<string | null>;
-  listScreenshots(): Promise<string>;
+  listScreenshots(): Promise<PhoneListing>;
   findExisting(assetIds: string[]): Promise<string[]>;
   setQueue(items: QueueItem[]): Promise<void>;
   hasQueuedWork(): Promise<boolean>;
@@ -62,10 +77,7 @@ export const processImage = (uri: string) => native.processImage(uri);
  */
 export const getLibraryState = () => native.getLibraryState();
 
-/**
- * Every screenshot on the phone, as the text of a JSON list for SQLite to read:
- * `[assetId, takenAt, modifiedAt, width, height, byteSize | null]`.
- */
+/** Finds every screenshot on the phone, without opening any. */
 export const listScreenshots = () => native.listScreenshots();
 
 /** Those of `assetIds` that are still in the photo library. */

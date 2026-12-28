@@ -19,6 +19,7 @@ import { useIndexProgress } from './progress';
 
 const read = (id: number, text: string): IndexResult => ({
   id,
+  stamp: '0@',
   text,
   hash: '0'.repeat(16),
   width: 1,
@@ -90,12 +91,12 @@ it('stores what the background worker finished before doing more', async () => {
   results = [read(2, 'from the background')];
   await catchUp(db);
   expect(await found('background')).toEqual([2]);
-  expect(jest.mocked(setQueue).mock.calls).toEqual([[[{ id: 1, uri: 'shot1' }]]]);
+  expect(jest.mocked(setQueue).mock.calls).toEqual([[[{ id: 1, stamp: '0@', uri: 'shot1' }]]]);
 });
 
 it('does not refill the queue while the phone is too hot', async () => {
   await add(3);
-  queue = [{ id: 1, uri: 'shot1' }];
+  queue = [{ id: 1, stamp: '0@', uri: 'shot1' }];
   jest.mocked(processPending).mockResolvedValue(0);
   await catchUp(db);
   expect(setQueue).not.toHaveBeenCalled();
@@ -103,14 +104,14 @@ it('does not refill the queue while the phone is too hot', async () => {
 
 it('puts new screenshots before older ones that still wait', async () => {
   await add(3);
-  queue = [{ id: 1, uri: 'shot1' }];
+  queue = [{ id: 1, stamp: '0@', uri: 'shot1' }];
   await indexNewScreenshots(db);
   expect(jest.mocked(setQueue).mock.calls[0]?.[0].map((item) => item.id)).toEqual([3, 2, 1]);
 });
 
 it('stops after an image that cannot be read', async () => {
   await add(1);
-  readImage = (item) => ({ id: item.id, error: 'Not a readable image' });
+  readImage = (item) => ({ id: item.id, stamp: item.stamp, error: 'Not a readable image' });
   await catchUp(db);
   expect(await getScreenshot(db, 1)).toMatchObject({ status: 2 });
   await startIndexing(db);
@@ -119,7 +120,7 @@ it('stops after an image that cannot be read', async () => {
 
 it('tries images that were only in iCloud again after a restart', async () => {
   await add(1);
-  readImage = (item) => ({ id: item.id, error: ONLY_IN_CLOUD });
+  readImage = (item) => ({ id: item.id, stamp: item.stamp, error: ONLY_IN_CLOUD });
   await catchUp(db);
   expect(await getScreenshot(db, 1)).toMatchObject({ status: 3 });
   readImage = (item) => read(item.id, 'back again');
@@ -134,9 +135,21 @@ it('still indexes now when background work cannot be scheduled', async () => {
   expect(await found('text')).toEqual([1]);
 });
 
+it('never saves the same page of results twice at once', async () => {
+  let running = 0;
+  jest.mocked(drainResults).mockImplementation(async () => {
+    running += 1;
+    expect(running).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    running -= 1;
+    return 0;
+  });
+  await Promise.all([catchUp(db), indexNewScreenshots(db)]);
+});
+
 it('stores finished work even when reading fails', async () => {
   await add(2);
-  queue = [{ id: 1, uri: 'shot1' }];
+  queue = [{ id: 1, stamp: '0@', uri: 'shot1' }];
   jest.mocked(processPending).mockImplementation(async () => {
     results = [read(2, 'from the background')];
     throw new Error('recognizer not ready');

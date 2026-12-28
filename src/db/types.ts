@@ -54,8 +54,9 @@ export interface ScreenshotRow {
   is_favorite: 0 | 1;
   status: ScreenshotStatus;
   /**
-   * 0 when the person limited photo access and the app cannot see this image now. Lists must leave
-   * such rows out. They are kept, because tags and reminders must survive a change of mind.
+   * 0 when the app cannot see this image now, because the person limited photo access or took out the
+   * memory card. Lists must leave such rows out. They are kept, so that tags and reminders are still
+   * there when the image comes back.
    */
   is_available: 0 | 1;
 }

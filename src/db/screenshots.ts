@@ -1,4 +1,4 @@
-import { ONLY_IN_CLOUD, type IndexResult } from '@engine';
+import { ONLY_IN_CLOUD, type IndexResult, type QueueItem } from '@engine';
 
 import { toFtsQuery } from './search-query';
 import { ScreenshotStatus, type Database, type Reader, type ScreenshotRow } from './types';
@@ -9,7 +9,22 @@ export type ScreenshotListItem = Omit<ScreenshotRow, 'text' | 'phash' | 'is_avai
 const LIST_COLUMNS = `s.id, s.asset_id, s.uri, s.taken_at, s.modified_at, s.width, s.height, s.byte_size,
   s.category, s.is_favorite, s.status`;
 
-/** Stores finished work from the native engine. Safe to repeat with the same results. */
+/** Which version of which image a row stands for now. Changes when it has to be read again. */
+const STAMP = `modified_at || '@' || COALESCE(asset_id, '')`;
+
+/** Every screenshot that has not been read, the newest first. */
+export async function listPending(db: Reader): Promise<QueueItem[]> {
+  return db.getAllAsync<QueueItem>(
+    `SELECT id, ${STAMP} AS stamp, uri FROM screenshots WHERE status = 0 AND is_available = 1
+     ORDER BY taken_at DESC, id DESC`,
+    [],
+  );
+}
+
+/**
+ * Stores finished work from the native engine. Safe to repeat with the same results. Leaves out
+ * results about an older version of an image, which stays in line to be read again.
+ */
 export async function saveIndexResults(
   db: Database,
   results: readonly IndexResult[],
@@ -20,7 +35,8 @@ export async function saveIndexResults(
       if (result.error === null) {
         await tx.runAsync(
           `UPDATE screenshots SET text = ?, phash = ?, width = ?, height = ?,
-             byte_size = COALESCE(?, byte_size), status = ?, rules_version = 0 WHERE id = ?`,
+             byte_size = COALESCE(?, byte_size), status = ?, rules_version = 0
+           WHERE id = ? AND ${STAMP} = ?`,
           [
             result.text.normalize('NFC'),
             result.hash,
@@ -29,12 +45,14 @@ export async function saveIndexResults(
             result.byteSize ?? null,
             ScreenshotStatus.Indexed,
             result.id,
+            result.stamp,
           ],
         );
       } else {
-        await tx.runAsync('UPDATE screenshots SET status = ? WHERE id = ?', [
+        await tx.runAsync(`UPDATE screenshots SET status = ? WHERE id = ? AND ${STAMP} = ?`, [
           result.error === ONLY_IN_CLOUD ? ScreenshotStatus.OnlyInCloud : ScreenshotStatus.Failed,
           result.id,
+          result.stamp,
         ]);
       }
     }
