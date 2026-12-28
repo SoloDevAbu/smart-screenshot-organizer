@@ -5,6 +5,7 @@ import {
   monthIndex,
   readNumericDate,
 } from '@/features/detection/dates';
+import { findAll } from '@/features/detection/text';
 
 export interface DateRange {
   /** Milliseconds since 1970. `to` is not included. */
@@ -117,7 +118,7 @@ function namedRange(
 
 /** Finds the first period of time in what a person typed, such as "last week" or "28 Dec 2026". */
 export function findDatePhrase(input: string, now: Date, dayFirst: boolean): DatePhrase | null {
-  for (const match of input.matchAll(PHRASE)) {
+  for (const match of findAll(input, PHRASE)) {
     const part = match.groups ?? {};
     const relative = relativeRange(part, now);
     const range = relative ?? namedRange(part, now, dayFirst);

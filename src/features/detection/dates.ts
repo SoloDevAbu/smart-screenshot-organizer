@@ -1,4 +1,5 @@
 import type { Found } from './links';
+import { findAll } from './text';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 export const MONTH_PATTERN =
@@ -131,7 +132,7 @@ function readDate(match: RegExpExecArray, takenAt: number, dayFirst: boolean): s
 export function findDates(text: string, takenAt: number, dayFirst: boolean): Found[] {
   const found: Found[] = [];
   let done = 0;
-  for (const match of text.matchAll(DATE)) {
+  for (const match of findAll(text, DATE)) {
     const date = readDate(match, takenAt, dayFirst);
     if (!date) continue;
     let start = match.index;

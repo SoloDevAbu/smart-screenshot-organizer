@@ -24,3 +24,19 @@ export function before(text: string, position: number): string {
 }
 
 export const collapse = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * All matches of a global pattern. Use it instead of `matchAll` when the pattern has named groups:
+ * on phones (Hermes), `matchAll` leaves `groups` undefined.
+ */
+export function* findAll(text: string, pattern: RegExp): Generator<RegExpExecArray> {
+  let position = 0;
+  while (position <= text.length) {
+    // Set each time, so that two searches with the same pattern do not disturb each other.
+    pattern.lastIndex = position;
+    const match = pattern.exec(text);
+    if (!match) return;
+    position = match.index + Math.max(1, match[0].length);
+    yield match;
+  }
+}
