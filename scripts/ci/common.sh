@@ -19,9 +19,6 @@ gradle() {
   ./gradlew "$@" --no-daemon --console=plain
 }
 
-# Name and content of every image that the bundler put into a folder of Android resources.
-list_images() { (cd "$1" && find . -type f ! -name keep.xml -exec shasum -a 256 {} + | LC_ALL=C sort -k 2); }
-
 install_maestro() {
   local version=2.1.0 zip=build/maestro.zip
   local sha256=973c34d5dfeb5e746cebf128df8a8003ff471b6146b23cbbac41c9aa36df1066
