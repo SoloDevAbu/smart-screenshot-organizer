@@ -16,9 +16,7 @@ name: Tabs open and text recognition works on the device
 - scrollUntilVisible:
     element: { id: engine-check }
 - tapOn: { id: engine-check }
-# Seconds on a phone. A simulator on an Intel Mac has only the processor and needs minutes.
 - extendedWaitUntil:
-    visible: (Working|Not working)\. .*
-    timeout: 600000
-- assertVisible: Working\. Read in .*
+    visible: Working\. Read in .*
+    timeout: 60000
 - takeScreenshot: engine-check
