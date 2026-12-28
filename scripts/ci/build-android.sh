@@ -9,7 +9,3 @@ cd ..
 mkdir -p build/android
 cp android/app/build/outputs/apk/release/app-release.apk build/android/app.apk
 cp build/android/app.apk build/app.apk
-
-# repack.sh compares its images with these.
-list_images android/app/build/generated/res/react/release > build/android/images.txt
-[ -s build/android/images.txt ]

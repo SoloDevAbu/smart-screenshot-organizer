@@ -159,14 +159,17 @@ jobs:
         with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
       - run: npm ci --no-audit --no-fund
       - id: fingerprint
-        run: echo "hash=$(node scripts/ci/fingerprint.js android)" >> "$GITHUB_OUTPUT"
+        run: |
+          native=$(node scripts/ci/fingerprint.js android)
+          images=$(scripts/ci/bundle-android.sh)
+          echo "hash=$native-$images" >> "$GITHUB_OUTPUT"
       - id: app
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/android
           key: android-app-${{ steps.fingerprint.outputs.hash }}
 
-      # Same native code as an earlier build: only put the new JavaScript into it.
+      # Same native code and images as an earlier build: only put the new JavaScript into it.
       - if: steps.app.outputs.cache-hit == 'true'
         run: scripts/ci/repack.sh android
 
