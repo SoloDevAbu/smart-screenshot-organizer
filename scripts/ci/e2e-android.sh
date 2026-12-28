@@ -27,6 +27,8 @@ finish() {
     tail -40 "$RESULTS/emulator.log"
     timeout 20 adb logcat -d > "$RESULTS/logcat.txt" || true
     grep -E ' E AndroidRuntime| F DEBUG|ReactNativeJS|WM-' "$RESULTS/logcat.txt" | tail -80
+    echo "What Android did with the app:"
+    grep -E "$APP_ID|ANR in|keystore2" "$RESULTS/logcat.txt" | grep -vE 'WM-|Maestro' | tail -120 | cut -c1-300
   fi
   log_images
   kill $emulator_pid 2> /dev/null || true
