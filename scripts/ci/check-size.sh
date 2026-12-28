@@ -3,7 +3,7 @@
 source "$(dirname "$0")/common.sh"
 limit_mb=40
 npx expo prebuild --platform android --no-install --clean
-(cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain)
+(cd android && gradle :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
 apk=android/app/build/outputs/apk/release/app-release.apk
 # Google Play compresses the download. gzip on the whole file comes close.
 bytes=$(gzip -9 -c "$apk" | wc -c)

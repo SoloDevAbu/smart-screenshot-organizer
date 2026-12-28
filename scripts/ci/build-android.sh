@@ -3,8 +3,8 @@
 source "$(dirname "$0")/common.sh"
 npx expo prebuild --platform android --no-install --clean
 cd android
-./gradlew :app:assembleRelease :screenshot-engine:testReleaseUnitTest \
-  -PreactNativeArchitectures=x86_64 --no-daemon --console=plain
+gradle :app:assembleRelease :screenshot-engine:testReleaseUnitTest \
+  -PreactNativeArchitectures=x86_64
 cd ..
 mkdir -p build/android
 cp android/app/build/outputs/apk/release/app-release.apk build/android/app.apk

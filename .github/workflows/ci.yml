@@ -174,7 +174,8 @@ jobs:
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: { distribution: temurin, java-version: 17 }
       - if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        id: gradle
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.gradle/caches
@@ -183,6 +184,14 @@ jobs:
           restore-keys: gradle-
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ci/build-android.sh
+      # Saved right after the build, so that a failed test later on does not waste the downloads.
+      - if: steps.app.outputs.cache-hit != 'true' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:

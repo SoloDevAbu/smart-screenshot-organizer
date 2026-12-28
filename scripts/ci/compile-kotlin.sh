@@ -9,4 +9,4 @@ else
   rerun=--rerun
 fi
 cd android
-./gradlew :screenshot-engine:compileReleaseKotlin $rerun --no-daemon --no-build-cache --console=plain
+gradle :screenshot-engine:compileReleaseKotlin $rerun --no-build-cache

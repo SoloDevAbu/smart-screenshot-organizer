@@ -8,6 +8,17 @@ mkdir -p "$RESULTS"
 
 android_tool() { ls -d "$ANDROID_HOME"/build-tools/*/"$1" | sort -V | tail -1; }
 
+# Runs Gradle, and tries once more if a download failed. Other failures are final.
+gradle() {
+  local log
+  log=$(mktemp)
+  ./gradlew "$@" --no-daemon --console=plain 2>&1 | tee "$log" && return
+  grep -qiE 'could not (resolve|get|download)' "$log" || return 1
+  echo "A download failed. Trying again in 30 seconds."
+  sleep 30
+  ./gradlew "$@" --no-daemon --console=plain
+}
+
 install_maestro() {
   local version=2.1.0 zip=build/maestro.zip
   local sha256=973c34d5dfeb5e746cebf128df8a8003ff471b6146b23cbbac41c9aa36df1066
