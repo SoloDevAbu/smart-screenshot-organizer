@@ -14,7 +14,9 @@
       "config": { "usesNonExemptEncryption": false },
       "infoPlist": {
         "UIBackgroundModes": ["processing"],
-        "BGTaskSchedulerPermittedIdentifiers": ["com.solodevabu.screenshotorganizer.indexing"]
+        "BGTaskSchedulerPermittedIdentifiers": ["com.solodevabu.screenshotorganizer.indexing"],
+        "NSFaceIDUsageDescription": "Face ID opens your private vault. Your face data never reaches the app.",
+        "NSPhotoLibraryAddUsageDescription": "Needed to put screenshots from your private vault back into Photos. Nothing leaves this iPhone."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

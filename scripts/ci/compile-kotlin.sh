@@ -9,4 +9,5 @@ else
   rerun=--rerun
 fi
 cd android
-gradle :screenshot-engine:compileReleaseKotlin $rerun --no-build-cache
+gradle :screenshot-engine:compileReleaseKotlin $rerun :private-vault:compileReleaseKotlin $rerun \
+  --no-build-cache

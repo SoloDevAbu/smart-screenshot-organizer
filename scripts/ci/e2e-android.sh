@@ -27,6 +27,8 @@ finish() {
     tail -40 "$RESULTS/emulator.log"
     timeout 20 adb logcat -d > "$RESULTS/logcat.txt" || true
     grep -E ' E AndroidRuntime| F DEBUG|ReactNativeJS|WM-' "$RESULTS/logcat.txt" | tail -80
+    echo "What Android did with the app:"
+    grep -E "$APP_ID|ANR in|keystore2" "$RESULTS/logcat.txt" | grep -vE 'WM-|Maestro' | tail -120 | cut -c1-300
   fi
   log_images
   kill $emulator_pid 2> /dev/null || true
@@ -39,6 +41,9 @@ adb shell cmd connectivity airplane-mode enable
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global $scale 0
 done
+# The vault only works on a phone with a screen lock. .maestro/vault.yaml types this PIN.
+adb shell locksettings set-pin 1379
+adb shell svc power stayon true
 adb install "$1"
 adb shell mkdir -p /sdcard/Pictures/Screenshots
 date_test_images

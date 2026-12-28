@@ -242,7 +242,7 @@ jobs:
           path: build/ios
           key: ios-app-${{ steps.fingerprint.outputs.hash }}
       - name: Run the app on a simulator
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: scripts/ci/e2e-ios.sh build/app.app
       # Pull requests skip this job when they find this marker, so only success may write it.
       - run: mkdir -p build/passed && touch build/passed/ios-passed

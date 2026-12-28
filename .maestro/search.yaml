@@ -1,6 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Search understands words and filters
 ---
+- stopApp
 # Without access to photos, so that the results do not depend on today's date.
 - launchApp:
     clearState: true

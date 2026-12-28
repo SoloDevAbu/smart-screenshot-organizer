@@ -10,6 +10,7 @@ allowed=(
   android.permission.READ_MEDIA_VISUAL_USER_SELECTED # Share only some photos, Android 14 and later
   android.permission.READ_EXTERNAL_STORAGE      # Find and show screenshots, up to Android 12
   android.permission.WRITE_EXTERNAL_STORAGE     # Delete screenshots, up to Android 10
+  android.permission.USE_BIOMETRIC              # Vault: the system's fingerprint, face or PIN prompt
   "$APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" # AndroidX: private to the app
 )
 found=$("$(android_tool aapt2)" dump permissions "$1" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u)
