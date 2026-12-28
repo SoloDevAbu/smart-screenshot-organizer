@@ -49,6 +49,10 @@ it('sets up a vault and shows the recovery code before anything else', async () 
     '0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV',
   );
   expect(screen.queryByText('Inside')).toBeNull();
+
+  // Leaving to write it down locks the vault, but the code comes back until it is confirmed.
+  await act(() => useVault.getState().lock());
+  await press('Unlock');
   await press('I saved the code');
   expect(await screen.findByText('Inside')).toBeOnTheScreen();
 });
@@ -139,6 +143,16 @@ it('deletes only after a confirmation, and then leaves the picture', async () =>
   await press('Delete');
   await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/vault'));
   expect(vault.items).toEqual([]);
+});
+
+it('deletes nothing when the vault locked behind the confirmation', async () => {
+  resetVault({ exists: true, items: [item('a')] });
+  await open(<VaultViewer id="a" />);
+  await press('Delete');
+  await act(() => useVault.getState().lock());
+  const [, , buttons] = jest.mocked(Alert.alert).mock.calls[0]!;
+  await act(async () => buttons?.find(({ text }) => text === 'Delete')?.onPress?.());
+  expect(vault.items).toHaveLength(1);
 });
 
 it('saves a backup, and says nothing when the person cancels', async () => {

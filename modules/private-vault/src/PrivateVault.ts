@@ -1,10 +1,12 @@
 import { requireNativeModule, requireNativeView } from 'expo';
-import { Platform, type ViewProps } from 'react-native';
+import type { ViewProps } from 'react-native';
 
 export interface VaultStatus {
   /** Whether a vault was set up. */
   exists: boolean;
   isOpen: boolean;
+  /** Whether the person confirmed that they saved the recovery code. */
+  isCodeSeen: boolean;
   /** False when the phone has no screen lock, which the vault cannot work without. */
   canAuthenticate: boolean;
 }
@@ -28,6 +30,12 @@ export interface RestoreResult {
   damaged: number;
 }
 
+export interface MoveOutResult {
+  moved: string[];
+  /** Why the remaining ones are still in the vault. */
+  problem?: string | null;
+}
+
 interface NativeVault {
   getStatus(): Promise<VaultStatus>;
   create(reason: string): Promise<string>;
@@ -35,14 +43,15 @@ interface NativeVault {
   recover(code: string, reason: string): Promise<void>;
   lock(): Promise<void>;
   getRecoveryCode(): Promise<string>;
+  setCodeSeen(): Promise<void>;
   list(): Promise<VaultItem[]>;
   add(uri: string, name: string, takenAt: number): Promise<string>;
+  undoAdd(ids: string[]): Promise<void>;
   remove(ids: string[]): Promise<void>;
-  saveToPhotos(id: string): Promise<void>;
+  moveOut(ids: string[]): Promise<MoveOutResult>;
   exportBackup(name: string): Promise<void>;
   pickBackup(): Promise<string>;
   restoreBackup(uri: string, code: string): Promise<RestoreResult>;
-  /** Android only. */
   setScreenProtected(isProtected: boolean): Promise<void>;
   copySecret(text: string): Promise<void>;
   addListener(event: 'onLock', listener: () => void): { remove: () => void };
@@ -69,25 +78,29 @@ export const recoverVault = (code: string, reason: string) => native.recover(cod
 export const lockVault = () => native.lock();
 export const onVaultLock = (listener: () => void) => native.addListener('onLock', listener);
 
-/** The functions below need an open vault, except `removeFromVault` and `exportBackup`. */
+/** The functions below need an open vault, except `undoAdd` and `exportBackup`. */
 export const getRecoveryCode = () => native.getRecoveryCode();
+export const setCodeSeen = () => native.setCodeSeen();
 export const listVault = () => native.list();
 /** Encrypts a copy and checks it. The original may be deleted once this resolves. */
 export const addToVault = (uri: string, name: string, takenAt: number) =>
   native.add(uri, name, takenAt);
+/** Takes back what was just added, for when the original was not deleted after all. */
+export const undoAdd = (ids: string[]) => native.undoAdd(ids);
 export const removeFromVault = (ids: string[]) => native.remove(ids);
-/** Puts a decrypted copy into the photo library and checks it. */
-export const saveToPhotos = (id: string) => native.saveToPhotos(id);
+/**
+ * Puts the pictures back into the photo library, and then deletes them here. Continues if the vault
+ * locks meanwhile. Android 9 and older ask for a folder instead.
+ */
+export const moveOutOfVault = (ids: string[]) => native.moveOut(ids);
 
 /** Lets the person choose where to save one encrypted file with everything in the vault. */
 export const exportBackup = (name: string) => native.exportBackup(name);
 export const pickBackup = () => native.pickBackup();
 export const restoreBackup = (uri: string, code: string) => native.restoreBackup(uri, code);
 
-/** Hides the app from screenshots and the recent apps list. iOS has no such switch. */
-export const setScreenProtected = async (isProtected: boolean) => {
-  if (Platform.OS === 'android') await native.setScreenProtected(isProtected);
-};
+/** Hides the app in the list of recent apps and, on Android only, from screenshots. */
+export const setScreenProtected = (isProtected: boolean) => native.setScreenProtected(isProtected);
 /** Copies text without showing it in previews or syncing it to other devices. */
 export const copySecret = (text: string) => native.copySecret(text);
 

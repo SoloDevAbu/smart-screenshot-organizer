@@ -17,18 +17,29 @@ enum VaultSession {
   static let didLock = Notification.Name("PrivateVaultDidLock")
   private static let mutex = NSLock()
   private static var key: SymmetricKey?
+  private static var lockCount = 0
 
   static var isOpen: Bool {
     mutex.withLock { key != nil }
   }
 
-  static func open(_ vaultKey: SymmetricKey) {
-    mutex.withLock { key = vaultKey }
+  /// Take one as soon as the person has confirmed, and pass it to `open`.
+  static func ticket() -> Int {
+    mutex.withLock { lockCount }
+  }
+
+  /// Refuses if the app went to the background since `ticket`, so it never opens unseen.
+  static func open(_ vaultKey: SymmetricKey, _ ticket: Int) throws {
+    try mutex.withLock {
+      guard ticket == lockCount else { throw lockedError() }
+      key = vaultKey
+    }
   }
 
   /// CryptoKit wipes the key from memory once the work that still uses it is finished.
   static func lock() {
     let wasOpen = mutex.withLock { () -> Bool in
+      lockCount += 1
       defer { key = nil }
       return key != nil
     }

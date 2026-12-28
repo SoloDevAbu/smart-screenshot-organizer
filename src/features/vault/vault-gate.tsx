@@ -111,7 +111,7 @@ function NewCode({ code }: { code: string }) {
         </Body>
         <Body>Keep it outside this phone. You can see it again in the vault&apos;s options.</Body>
       </Card>
-      <Button label="I saved the code" onPress={codeSeen} />
+      <Button label="I saved the code" onPress={() => void codeSeen()} />
     </Page>
   );
 }

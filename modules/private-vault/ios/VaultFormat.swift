@@ -211,6 +211,8 @@ enum VaultFormat {
     try output.write(contentsOf: magic("B") + recovery)
     for url in items {
       let input = try Reader(url)
+      // An empty file holds nothing, and its size would read as the end of the backup.
+      if input.remaining == 0 { continue }
       try output.write(contentsOf: bigEndian(UInt64(input.remaining)))
       while try autoreleasepool(invoking: {
         let data = try input.upTo(chunkSize)

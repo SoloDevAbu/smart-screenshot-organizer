@@ -14,9 +14,10 @@ export function VaultOptions() {
   const [code, setCode] = useState<string | null>(null);
 
   async function backUp() {
-    if (await saveBackup()) {
-      Alert.alert('Backup saved', 'Only the recovery code opens it. Keep the two apart.');
-    }
+    const damaged = await saveBackup();
+    if (damaged === null) return;
+    const warning = damaged > 0 ? ` It does not contain ${damaged} damaged items.` : '';
+    Alert.alert('Backup saved', `Only the recovery code opens it. Keep the two apart.${warning}`);
   }
 
   return (

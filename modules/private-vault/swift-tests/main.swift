@@ -94,6 +94,19 @@ let third = try VaultStore(directory: folder.appendingPathComponent("third"))
 check(
   try third.restoreBackup(otherKey, code: code, from: backup)
     == .init(added: count - 1, damaged: 1), "Damaged backup")
+
+// An empty file does not cut a backup short, and a backup repairs damaged items.
+try store.writeBackup(to: backup)
+try Data().write(to: file)
+let short = folder.appendingPathComponent("short")
+try store.writeBackup(to: short)
+let fifth = try VaultStore(directory: folder.appendingPathComponent("fifth"))
+check(
+  try fifth.restoreBackup(otherKey, code: code, from: short) == .init(added: count - 1), "Empty file")
+check(
+  try store.restoreBackup(key, code: code, from: backup) == .init(added: 1, skipped: count - 1),
+  "Repair")
+
 try Data("Not a backup".utf8).write(to: backup)
 fails(.notABackup) { _ = try third.restoreBackup(otherKey, code: code, from: backup) }
 

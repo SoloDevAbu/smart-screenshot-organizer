@@ -3,15 +3,17 @@ import { create } from 'zustand';
 import {
   createVault,
   exportBackup,
+  getRecoveryCode,
   getVaultStatus,
   listVault,
   lockVault,
+  moveOutOfVault,
   onVaultLock,
   pickBackup,
   recoverVault,
   removeFromVault,
   restoreBackup,
-  saveToPhotos,
+  setCodeSeen,
   unlockVault,
   VaultError,
   type RestoreResult,
@@ -34,7 +36,7 @@ interface VaultState {
   error: string | null;
   /** Newest first. Empty unless the vault is open. */
   items: VaultItem[];
-  /** Set right after setup, until the person has seen it. */
+  /** Set after every unlock, until the person confirms that they saved it. */
   newCode: string | null;
   /** A chosen backup that still needs its recovery code. Survives the lock that choosing causes. */
   backupUri: string | null;
@@ -44,10 +46,11 @@ interface VaultState {
   unlock: () => Promise<boolean>;
   recover: (code: string) => Promise<void>;
   lock: () => Promise<void>;
-  codeSeen: () => void;
+  codeSeen: () => Promise<void>;
   moveOut: (ids: string[]) => Promise<void>;
   remove: (ids: string[]) => Promise<void>;
-  saveBackup: () => Promise<boolean>;
+  /** Resolves with how many damaged items it has, or null if no backup was saved. */
+  saveBackup: () => Promise<number | null>;
   chooseBackup: () => Promise<void>;
   restore: (code: string) => Promise<RestoreResult | null>;
   cancelRestore: () => void;
@@ -60,7 +63,9 @@ export function errorCode(error: unknown): string | undefined {
 }
 
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong';
+  if (!(error instanceof Error)) return 'Something went wrong';
+  // Expo puts the name of the native function in front of the reason.
+  return error.message.split('Caused by: ').at(-1) ?? error.message;
 }
 
 async function loadItems(): Promise<VaultItem[]> {
@@ -79,18 +84,20 @@ export const useVault = create<VaultState>((set, get) => {
     } catch (error) {
       const code = errorCode(error);
       if (code === VaultError.KeyLost) set({ phase: 'key-lost' });
-      else if (code !== VaultError.Cancelled && code !== VaultError.Locked)
-        set({ error: messageOf(error) });
+      else if (code === VaultError.Locked) set({ phase: 'locked', items: [], newCode: null });
+      else if (code !== VaultError.Cancelled) set({ error: messageOf(error) });
       return null;
     } finally {
       set({ isBusy: false });
     }
   }
 
-  async function showOpen(newCode: string | null = null) {
+  async function showOpen() {
     const items = await loadItems();
+    const code = await getRecoveryCode();
     // The app may have gone to the background, and locked, while the list was loading.
-    if ((await getVaultStatus()).isOpen) set({ phase: 'open', items, newCode });
+    const { isOpen, isCodeSeen } = await getVaultStatus();
+    if (isOpen) set({ phase: 'open', items, newCode: isCodeSeen ? null : code });
   }
 
   const without = (ids: string[]) => ({ items: get().items.filter(({ id }) => !ids.includes(id)) });
@@ -108,7 +115,7 @@ export const useVault = create<VaultState>((set, get) => {
       if (get().isBusy) return;
       try {
         const { exists, isOpen, canAuthenticate } = await getVaultStatus();
-        if (isOpen) await showOpen(get().newCode);
+        if (isOpen) await showOpen();
         else if (!canAuthenticate) set({ phase: 'no-screen-lock' });
         // A vault whose key is lost stays that way until its recovery code is entered.
         else if (!exists || get().phase !== 'key-lost') set({ phase: exists ? 'locked' : 'empty' });
@@ -117,7 +124,10 @@ export const useVault = create<VaultState>((set, get) => {
       }
     },
     setUp: async () => {
-      await run(async () => showOpen(await createVault('Set up your private vault')));
+      await run(async () => {
+        await createVault('Set up your private vault');
+        await showOpen();
+      });
     },
     unlock: async () => {
       await run(async () => {
@@ -133,16 +143,17 @@ export const useVault = create<VaultState>((set, get) => {
       });
     },
     lock: () => lockVault(),
-    codeSeen: () => set({ newCode: null }),
+    codeSeen: async () => {
+      await run(async () => {
+        await setCodeSeen();
+        set({ newCode: null });
+      });
+    },
 
     moveOut: async (ids) => {
       await run(async () => {
-        // One by one, so that a failure in between leaves each picture in exactly one safe place.
-        for (const id of ids) {
-          await saveToPhotos(id);
-          await removeFromVault([id]);
-          set(without([id]));
-        }
+        const { moved, problem } = await moveOutOfVault(ids);
+        set({ ...without(moved), error: problem ?? null });
       });
     },
     remove: async (ids) => {
@@ -154,11 +165,11 @@ export const useVault = create<VaultState>((set, get) => {
 
     saveBackup: async () => {
       const day = new Date().toISOString().slice(0, 10);
-      const saved = await run(async () => {
+      const damaged = get().items.filter(({ isDamaged }) => isDamaged).length;
+      return run(async () => {
         await exportBackup(`screenshot-vault-${day}.ssovault`);
-        return true;
+        return damaged;
       });
-      return saved === true;
     },
     chooseBackup: async () => {
       await run(async () => set({ backupUri: await pickBackup() }));

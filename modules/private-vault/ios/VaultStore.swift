@@ -12,11 +12,13 @@ final class VaultStore {
 
   private let items: URL
   private let recovery: URL
+  private let codeSeen: URL
   private static let temporary = ".tmp"
 
   init(directory: URL) throws {
     items = directory.appendingPathComponent("items", isDirectory: true)
     recovery = directory.appendingPathComponent("recovery.key")
+    codeSeen = directory.appendingPathComponent("code-seen")
     try FileManager.default.createDirectory(at: items, withIntermediateDirectories: true)
     for name in try FileManager.default.contentsOfDirectory(atPath: items.path)
     where name.hasSuffix(Self.temporary) {
@@ -26,6 +28,13 @@ final class VaultStore {
 
   /// The recovery file is written last during setup, so without it there is no vault.
   var exists: Bool { FileManager.default.fileExists(atPath: recovery.path) }
+
+  /// Whether the person has confirmed that they saved the recovery code.
+  var isCodeSeen: Bool { FileManager.default.fileExists(atPath: codeSeen.path) }
+
+  func setCodeSeen() throws {
+    try Data().write(to: codeSeen)
+  }
 
   func saveRecovery(_ data: Data) throws {
     try save(recovery) { try $0.write(contentsOf: data) }
@@ -111,7 +120,12 @@ final class VaultStore {
       recovery: try readRecovery(), items: try ids().map { try file($0) }, to: output)
   }
 
-  /// Adds the items of a backup, encrypted for this vault. Items that are already here are skipped.
+  private func isIntact(_ key: SymmetricKey, _ id: String) -> Bool {
+    (try? readContent(key, id) { _ in }) != nil
+  }
+
+  /// Adds the items of a backup, encrypted for this vault. Items that are already here are skipped,
+  /// unless they are damaged: then the backup's copy replaces them.
   func restoreBackup(_ key: SymmetricKey, code: String, from source: URL) throws -> RestoreResult {
     let input = try Reader(source)
     let backupKey = try VaultFormat.openRecovery(
@@ -120,13 +134,13 @@ final class VaultStore {
     try VaultFormat.readBackupItems(input) { stream in
       do {
         let item = try VaultFormat.openItem(backupKey, stream)
-        let target = try file(item.id.map { String(format: "%02x", $0) }.joined())
-        if FileManager.default.fileExists(atPath: target.path) {
+        let id = item.id.map { String(format: "%02x", $0) }.joined()
+        if isIntact(key, id) {
           result.skipped += 1
           return
         }
         let thumbnail = try item.readThumbnail(stream)
-        try save(target) { output in
+        try save(try file(id)) { output in
           let writer = try VaultFormat.ItemWriter(
             key: key, id: item.id, meta: item.meta, thumbnail: thumbnail, output: output)
           try item.readContent(stream, to: writer.write)

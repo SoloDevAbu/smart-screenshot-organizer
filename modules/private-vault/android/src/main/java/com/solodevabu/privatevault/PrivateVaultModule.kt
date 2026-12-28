@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
@@ -31,11 +32,18 @@ class PrivateVaultModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
   private val store get() = store(context)
+  private val codeSeen get() = File(directory(context), "code-seen")
   private val deviceKey get() = DeviceKey(File(directory(context), "device.key"))
 
   private lateinit var screenLock: AppContextActivityResultLauncher<String, Boolean>
   private lateinit var createDocument: AppContextActivityResultLauncher<Document, Uri?>
   private lateinit var openDocument: AppContextActivityResultLauncher<String, Uri?>
+  private lateinit var openFolder: AppContextActivityResultLauncher<String, Uri?>
+
+  /** Copies whose originals may still be there, so taking them back loses nothing. */
+  private val undoable = java.util.Collections.synchronizedSet(HashSet<String>())
+  /** From the moment the person last confirmed. */
+  @Volatile private var ticket = 0
 
   private val onLock: () -> Unit = { sendEvent("onLock") }
 
@@ -54,11 +62,13 @@ class PrivateVaultModule : Module() {
       screenLock = registerForActivityResult(Authenticator.ScreenLock)
       createDocument = registerForActivityResult(CreateDocument)
       openDocument = registerForActivityResult(OpenDocument)
+      openFolder = registerForActivityResult(OpenFolder)
     }
 
     AsyncFunction("getStatus") {
       mapOf(
         "exists" to store.exists,
+        "isCodeSeen" to codeSeen.exists(),
         "isOpen" to VaultSession.isOpen,
         "canAuthenticate" to Authenticator.isAvailable(context)
       )
@@ -70,18 +80,18 @@ class PrivateVaultModule : Module() {
       deviceKey.save(vaultKey, confirm(reason))
       val code = VaultFormat.newRecoveryCode()
       io { store.saveRecovery(VaultFormat.writeRecovery(vaultKey, code)) }
-      VaultSession.open(vaultKey)
+      VaultSession.open(vaultKey, ticket)
       return@Coroutine code
     }
 
     AsyncFunction("unlock") Coroutine { reason: String ->
-      VaultSession.open(deviceKey.load(confirm(reason)))
+      VaultSession.open(deviceKey.load(confirm(reason)), ticket)
     }
 
     AsyncFunction("recover") Coroutine { code: String, reason: String ->
       val vaultKey = withCode { VaultFormat.openRecovery(store.readRecovery(), code) }
       deviceKey.save(vaultKey, confirm(reason))
-      VaultSession.open(vaultKey)
+      VaultSession.open(vaultKey, ticket)
     }
 
     AsyncFunction("lock") { VaultSession.lock() }
@@ -90,25 +100,28 @@ class PrivateVaultModule : Module() {
       VaultSession.withKey { VaultFormat.readRecoveryCode(store.readRecovery(), it) }
     }
 
+    AsyncFunction("setCodeSeen") { codeSeen.createNewFile() }
+
     AsyncFunction("list") Coroutine { -> io { VaultSession.withKey(::list) } }
 
     AsyncFunction("add") Coroutine { uri: String, name: String, takenAt: Double ->
-      io { VaultSession.withKey { add(it, Uri.parse(uri), name, takenAt.toLong()) } }
+      io { VaultSession.withKey { add(it, Uri.parse(uri), name, takenAt.toLong()) } }.also(undoable::add)
     }
 
-    AsyncFunction("remove") Coroutine { ids: List<String> -> io { ids.forEach(store::remove) } }
+    AsyncFunction("undoAdd") Coroutine { ids: List<String> ->
+      io { ids.filter(undoable::remove).forEach(store::remove) }
+    }
 
-    AsyncFunction("saveToPhotos") Coroutine { id: String ->
-      val meta = io { VaultSession.withKey { JSONObject(String(store.readMeta(it, id).first)) } }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        io { VaultSession.withKey { saveToPhotos(it, id, meta) } }
-      } else {
-        // Older versions would need access to all files, so the person picks the place instead.
-        val document = Document(meta.getString("name"), meta.getString("type"))
-        VaultSession.withKey { vaultKey ->
-          val target = pick { createDocument.launch(document) }
-          io { deleteOnFailure(target) { writeChecked(vaultKey, id, target) } }
-        }
+    AsyncFunction("remove") Coroutine { ids: List<String> ->
+      if (!VaultSession.isOpen) throw lockedError()
+      io { ids.forEach(store::remove) }
+    }
+
+    AsyncFunction("moveOut") Coroutine { ids: List<String> ->
+      VaultSession.withKey { vaultKey ->
+        // Older versions would need access to all files, so the person picks a folder instead.
+        val folder = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) pick { openFolder.launch("") } else null
+        return@Coroutine io { moveOut(vaultKey, ids, folder) }
       }
     }
 
@@ -171,6 +184,7 @@ class PrivateVaultModule : Module() {
 
   private fun confirm(reason: String): suspend (javax.crypto.Cipher?) -> Unit = { cipher ->
     Authenticator.confirm(appContext.throwingActivity, reason, cipher, screenLock)
+    ticket = VaultSession.ticket()
   }
 
   private suspend fun <T> io(body: () -> T): T = withContext(Dispatchers.IO) { body() }
@@ -217,8 +231,30 @@ class PrivateVaultModule : Module() {
     return store.add(vaultKey, meta.toString().toByteArray(), preview.thumbnail) { input(uri) }
   }
 
+  /** One by one, so that a failure in between leaves each picture in exactly one place. */
+  private fun moveOut(vaultKey: ByteArray, ids: List<String>, folder: Uri?): Map<String, Any?> {
+    val moved = ArrayList<String>()
+    var problem: String? = null
+    try {
+      for (id in ids) {
+        val meta = JSONObject(String(store.readMeta(vaultKey, id).first))
+        val target = if (folder == null) newPhoto(meta) else newDocument(folder, meta)
+        deleteOnFailure(target) {
+          writeChecked(vaultKey, id, target)
+          if (folder == null) showPhoto(target)
+        }
+        store.remove(id)
+        moved.add(id)
+      }
+    } catch (error: Exception) {
+      problem = error.localizedMessage ?: "Could not save the picture"
+    }
+    return mapOf("moved" to moved, "problem" to problem)
+  }
+
+  /** A new entry in the photo library, which other apps cannot see before [showPhoto]. */
   @RequiresApi(Build.VERSION_CODES.Q)
-  private fun saveToPhotos(vaultKey: ByteArray, id: String, meta: JSONObject) {
+  private fun newPhoto(meta: JSONObject): Uri {
     val values = ContentValues().apply {
       put(MediaStore.Images.Media.DISPLAY_NAME, meta.getString("name"))
       put(MediaStore.Images.Media.MIME_TYPE, meta.getString("type"))
@@ -227,16 +263,20 @@ class PrivateVaultModule : Module() {
       put(MediaStore.Images.Media.IS_PENDING, 1)
     }
     val photos = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    val target = context.contentResolver.insert(photos, values)
-      ?: throw IOException("Could not save the picture")
-    try {
-      writeChecked(vaultKey, id, target)
-      val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-      context.contentResolver.update(target, done, null, null)
-    } catch (error: Exception) {
-      context.contentResolver.delete(target, null, null)
-      throw error
-    }
+    return context.contentResolver.insert(photos, values) ?: throw IOException("Could not save the picture")
+  }
+
+  @RequiresApi(Build.VERSION_CODES.Q)
+  private fun showPhoto(photo: Uri) {
+    val values = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+    context.contentResolver.update(photo, values, null, null)
+  }
+
+  private fun newDocument(folder: Uri, meta: JSONObject): Uri {
+    val parent = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+    return DocumentsContract.createDocument(
+      context.contentResolver, parent, meta.getString("type"), meta.getString("name")
+    ) ?: throw IOException("Could not save the picture")
   }
 
   /** Writes a decrypted picture and reads it back, because the vault copy is deleted afterwards. */
@@ -254,7 +294,13 @@ class PrivateVaultModule : Module() {
     try {
       body()
     } catch (error: Exception) {
-      runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
+      runCatching {
+        if (DocumentsContract.isDocumentUri(context, target)) {
+          DocumentsContract.deleteDocument(context.contentResolver, target)
+        } else {
+          context.contentResolver.delete(target, null, null)
+        }
+      }
       throw error
     }
   }
@@ -279,6 +325,13 @@ class PrivateVaultModule : Module() {
   private object OpenDocument : AppContextActivityResultContract<String, Uri?> {
     override fun createIntent(context: Context, input: String): Intent =
       Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(input)
+
+    override fun parseResult(input: String, resultCode: Int, intent: Intent?) =
+      intent?.data.takeIf { resultCode == Activity.RESULT_OK }
+  }
+
+  private object OpenFolder : AppContextActivityResultContract<String, Uri?> {
+    override fun createIntent(context: Context, input: String) = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
 
     override fun parseResult(input: String, resultCode: Int, intent: Intent?) =
       intent?.data.takeIf { resultCode == Activity.RESULT_OK }

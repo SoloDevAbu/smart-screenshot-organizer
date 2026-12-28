@@ -21,9 +21,11 @@ enum DeviceKey {
     LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
   }
 
-  /// Blocks while the person answers, so call it off the main thread.
-  static func save(_ key: SymmetricKey, reason: String) throws {
+  /// Blocks while the person answers, so call it off the main thread. Returns the ticket that
+  /// opens the vault.
+  static func save(_ key: SymmetricKey, reason: String) throws -> Int {
     _ = try confirm(reason)
+    let ticket = VaultSession.ticket()
     guard
       let access = SecAccessControlCreateWithFlags(
         nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil)
@@ -35,12 +37,14 @@ enum DeviceKey {
     SecItemDelete(query as CFDictionary)
     let status = SecItemAdd(item as CFDictionary, nil)
     guard status == errSecSuccess else { throw storageError(status) }
+    return ticket
   }
 
   /// Blocks like `save`. Throws `keyLostError` if only the recovery code can help.
-  static func load(reason: String) throws -> SymmetricKey {
+  static func load(reason: String) throws -> (key: SymmetricKey, ticket: Int) {
     var search = query
     search[kSecUseAuthenticationContext] = try confirm(reason)
+    let ticket = VaultSession.ticket()
     search[kSecReturnData] = true
     var result: CFTypeRef?
     let status = SecItemCopyMatching(search as CFDictionary, &result)
@@ -49,7 +53,7 @@ enum DeviceKey {
       guard let data = result as? Data, data.count == VaultFormat.keySize else {
         throw keyLostError()
       }
-      return SymmetricKey(data: data)
+      return (SymmetricKey(data: data), ticket)
     case errSecItemNotFound, errSecAuthFailed:
       throw keyLostError()
     case errSecUserCanceled:

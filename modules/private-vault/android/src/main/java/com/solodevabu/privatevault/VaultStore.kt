@@ -92,11 +92,22 @@ class VaultStore(private val dir: File) {
 
   /** Copies the encrypted files as they are. The recovery code opens them on any phone. */
   fun writeBackup(output: OutputStream) {
-    val files = ids().asSequence().map(::file)
+    // An empty file holds nothing, and its size would read as the end of the backup.
+    val files = ids().asSequence().map(::file).filter { it.length() > 0 }
     VaultFormat.writeBackup(readRecovery(), files.map { it.length() to it::inputStream }, output)
   }
 
-  /** Adds the items of a backup, encrypted for this vault. Items that are already here are skipped. */
+  private fun isIntact(vaultKey: ByteArray, id: String): Boolean = try {
+    copyContent(vaultKey, id, Nowhere)
+    true
+  } catch (error: IOException) {
+    false // Missing or damaged.
+  }
+
+  /**
+   * Adds the items of a backup, encrypted for this vault. Items that are already here are skipped,
+   * unless they are damaged: then the backup's copy replaces them.
+   */
   fun restoreBackup(vaultKey: ByteArray, code: String, input: InputStream): RestoreResult {
     val backupKey = VaultFormat.openRecovery(VaultFormat.readBackupRecovery(input), code)
     var added = 0
@@ -105,12 +116,12 @@ class VaultStore(private val dir: File) {
     VaultFormat.readBackupItems(input) { stream ->
       try {
         val item = VaultFormat.openItem(backupKey, stream)
-        val target = file(item.id.toHex())
-        if (target.exists()) {
+        val id = item.id.toHex()
+        if (isIntact(vaultKey, id)) {
           skipped++
         } else {
           val thumbnail = item.readThumbnail(stream)
-          save(target) { output ->
+          save(file(id)) { output ->
             val writer = VaultFormat.ItemWriter(vaultKey, item.id, item.meta, thumbnail, output)
             item.readContent(stream, writer)
             writer.finish()

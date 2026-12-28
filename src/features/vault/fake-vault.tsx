@@ -8,6 +8,7 @@ export const CODE = '0123456789ABCDEFGHJKMNPQRSTV';
 export const vault = {
   exists: false,
   isOpen: false,
+  isCodeSeen: true,
   canAuthenticate: true,
   isKeyLost: false,
   confirms: true,
@@ -32,7 +33,11 @@ export const item = (id: string, changes: Partial<VaultItem> = {}): VaultItem =>
   ...changes,
 });
 
-const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
+/** Expo wraps the message of every native error like this. */
+const fail = (code: string, message: string) =>
+  Object.assign(new Error(`Call to function 'x' has been rejected.\n→ Caused by: ${message}`), {
+    code,
+  });
 
 function confirm() {
   if (!vault.confirms) throw fail('ERR_VAULT_CANCELLED', 'Cancelled');
@@ -56,12 +61,12 @@ export const VaultError = {
 };
 
 export const getVaultStatus = jest.fn(async (): Promise<VaultStatus> => {
-  const { exists, isOpen, canAuthenticate } = vault;
-  return { exists, isOpen, canAuthenticate };
+  const { exists, isOpen, isCodeSeen, canAuthenticate } = vault;
+  return { exists, isOpen, isCodeSeen, canAuthenticate };
 });
 export const createVault = async () => {
   confirm();
-  Object.assign(vault, { exists: true, isOpen: true });
+  Object.assign(vault, { exists: true, isOpen: true, isCodeSeen: false });
   return CODE;
 };
 export const unlockVault = async () => {
@@ -87,6 +92,9 @@ export const getRecoveryCode = async () => {
   needOpen();
   return CODE;
 };
+export const setCodeSeen = async () => {
+  vault.isCodeSeen = true;
+};
 export const listVault = async () => {
   needOpen();
   return [...vault.items];
@@ -96,13 +104,20 @@ export const addToVault = async (_uri: string, name: string, takenAt: number) =>
   vault.items.push(item(name, { name, takenAt }));
   return name;
 };
-export const removeFromVault = async (ids: string[]) => {
+export const undoAdd = async (ids: string[]) => {
   vault.items = vault.items.filter(({ id }) => !ids.includes(id));
 };
-export const saveToPhotos = async (id: string) => {
+export const removeFromVault = async (ids: string[]) => {
   needOpen();
-  if (id === vault.failFor) throw new Error('No space left');
-  vault.photos.push(id);
+  vault.items = vault.items.filter(({ id }) => !ids.includes(id));
+};
+export const moveOutOfVault = async (ids: string[]) => {
+  needOpen();
+  const failed = ids.indexOf(vault.failFor ?? '');
+  const moved = failed < 0 ? ids : ids.slice(0, failed);
+  vault.photos.push(...moved);
+  await removeFromVault(moved);
+  return { moved, problem: failed < 0 ? null : 'No space left' };
 };
 export const exportBackup = jest.fn(async (_name: string) => confirm());
 export const pickBackup = async () => {

@@ -15,17 +15,30 @@ internal fun keyLostError(cause: Throwable? = null) =
 /** Holds the vault key while the vault is open. JavaScript never sees the key. */
 internal object VaultSession {
   private var key: ByteArray? = null
+  private var lockCount = 0
   private val lockListeners = CopyOnWriteArraySet<() -> Unit>()
 
   val isOpen: Boolean @Synchronized get() = key != null
 
+  /** Take one as soon as the person has confirmed, and pass it to [open]. */
   @Synchronized
-  fun open(vaultKey: ByteArray) {
+  fun ticket(): Int = lockCount
+
+  /** Refuses if the app went to the background since [ticket], so it never opens unseen. */
+  @Synchronized
+  fun open(vaultKey: ByteArray, ticket: Int) {
+    if (ticket != lockCount) {
+      vaultKey.fill(0)
+      throw lockedError()
+    }
     key = vaultKey
   }
 
   fun lock() {
-    val old = synchronized(this) { key.also { key = null } } ?: return
+    val old = synchronized(this) {
+      lockCount++
+      key.also { key = null }
+    } ?: return
     old.fill(0)
     lockListeners.forEach { it() }
   }

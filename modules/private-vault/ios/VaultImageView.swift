@@ -19,14 +19,8 @@ final class VaultImageView: ExpoView {
     clipsToBounds = true
     image.clipsToBounds = true
     addSubview(image)
-    let center = NotificationCenter.default
-    center.addObserver(
+    NotificationCenter.default.addObserver(
       self, selector: #selector(vaultDidLock), name: VaultSession.didLock, object: nil)
-    // Keeps pictures out of the app switcher.
-    center.addObserver(
-      self, selector: #selector(hide), name: UIApplication.willResignActiveNotification, object: nil)
-    center.addObserver(
-      self, selector: #selector(show), name: UIApplication.didBecomeActiveNotification, object: nil)
   }
 
   deinit {
@@ -86,20 +80,11 @@ final class VaultImageView: ExpoView {
     return queue
   }
 
-  /// Locking when the app closes happens on the main thread, before iOS takes its picture of the app.
   @objc private func vaultDidLock() {
     if Thread.isMainThread {
       clear()
     } else {
       DispatchQueue.main.async { self.clear() }
     }
-  }
-
-  @objc private func hide() {
-    image.isHidden = true
-  }
-
-  @objc private func show() {
-    image.isHidden = false
   }
 }

@@ -8,6 +8,8 @@ public class PrivateVaultModule: Module {
   private let queue = DispatchQueue(label: "private-vault", qos: .userInitiated)
   private var picker: FilePicker?
   private var lockObserver: NSObjectProtocol?
+  /// Copies whose originals may still be there, so taking them back loses nothing. Only for `queue`.
+  private var undoable = Set<String>()
 
   private static let storeLock = NSLock()
   private static var sharedStore: VaultStore?
@@ -49,6 +51,7 @@ public class PrivateVaultModule: Module {
     AsyncFunction("getStatus") { () -> [String: Bool] in
       [
         "exists": try Self.store().exists,
+        "isCodeSeen": try Self.store().isCodeSeen,
         "isOpen": VaultSession.isOpen,
         "canAuthenticate": DeviceKey.canAuthenticate,
       ]
@@ -58,22 +61,23 @@ public class PrivateVaultModule: Module {
       let store = try Self.store()
       if store.exists { throw vaultError("ERR_VAULT_EXISTS", "There is already a vault") }
       let key = SymmetricKey(size: .bits256)
-      try DeviceKey.save(key, reason: reason)
+      let ticket = try DeviceKey.save(key, reason: reason)
       let code = VaultFormat.newRecoveryCode()
       try store.saveRecovery(try VaultFormat.writeRecovery(key, code: code))
-      VaultSession.open(key)
+      try VaultSession.open(key, ticket)
       return code
     }.runOnQueue(queue)
 
     AsyncFunction("unlock") { (reason: String) in
-      VaultSession.open(try DeviceKey.load(reason: reason))
+      let (key, ticket) = try DeviceKey.load(reason: reason)
+      try VaultSession.open(key, ticket)
     }.runOnQueue(queue)
 
     AsyncFunction("recover") { (code: String, reason: String) in
       let recovery = try Self.store().readRecovery()
       let key = try withCode { try VaultFormat.openRecovery(recovery, code: code) }
-      try DeviceKey.save(key, reason: reason)
-      VaultSession.open(key)
+      let ticket = try DeviceKey.save(key, reason: reason)
+      try VaultSession.open(key, ticket)
     }.runOnQueue(queue)
 
     AsyncFunction("lock") { VaultSession.lock() }
@@ -81,6 +85,10 @@ public class PrivateVaultModule: Module {
     AsyncFunction("getRecoveryCode") { () -> String in
       try VaultFormat.readRecoveryCode(
         try Self.store().readRecovery(), try VaultSession.currentKey())
+    }.runOnQueue(queue)
+
+    AsyncFunction("setCodeSeen") {
+      try Self.store().setCodeSeen()
     }.runOnQueue(queue)
 
     AsyncFunction("list") { () -> [[String: Any]] in
@@ -93,7 +101,7 @@ public class PrivateVaultModule: Module {
       guard let url = URL(string: uri), url.isFileURL else {
         throw vaultError("ERR_VAULT_IMAGE", "Image is not available")
       }
-      return try autoreleasepool {
+      let id = try autoreleasepool { () -> String in
         let key = try VaultSession.currentKey()
         let preview = try VaultImages.preview(url)
         let meta = try JSONSerialization.data(withJSONObject: [
@@ -102,15 +110,37 @@ public class PrivateVaultModule: Module {
         ])
         return try Self.store().add(key, meta: meta, thumbnail: preview.thumbnail, from: url)
       }
+      self.undoable.insert(id)
+      return id
+    }.runOnQueue(queue)
+
+    AsyncFunction("undoAdd") { (ids: [String]) in
+      let store = try Self.store()
+      for id in ids where self.undoable.remove(id) != nil { try store.remove(id) }
     }.runOnQueue(queue)
 
     AsyncFunction("remove") { (ids: [String]) in
+      guard VaultSession.isOpen else { throw lockedError() }
       let store = try Self.store()
       try ids.forEach(store.remove)
     }.runOnQueue(queue)
 
-    AsyncFunction("saveToPhotos") { (id: String) in
-      try autoreleasepool { try Self.saveToPhotos(id) }
+    AsyncFunction("moveOut") { (ids: [String]) -> [String: Any] in
+      let store = try Self.store()
+      let key = try VaultSession.currentKey()
+      try Self.askForPhotos()
+      var moved: [String] = []
+      do {
+        // One by one, so that a failure in between leaves each picture in exactly one place.
+        for id in ids {
+          try autoreleasepool { try Self.saveToPhotos(id, store, key) }
+          try store.remove(id)
+          moved.append(id)
+        }
+      } catch {
+        return ["moved": moved, "problem": error.localizedDescription]
+      }
+      return ["moved": moved]
     }.runOnQueue(queue)
 
     AsyncFunction("exportBackup") { (name: String, promise: Promise) in
@@ -147,6 +177,10 @@ public class PrivateVaultModule: Module {
       return ["added": result.added, "skipped": result.skipped, "damaged": result.damaged]
     }.runOnQueue(queue)
 
+    AsyncFunction("setScreenProtected") { (isProtected: Bool) in
+      MainActor.assumeIsolated { PrivacyCover.shared.isEnabled = isProtected }
+    }.runOnQueue(.main)
+
     AsyncFunction("copySecret") { (text: String) in
       UIPasteboard.general.setItems(
         [[UTType.utf8PlainText.identifier: text]],
@@ -181,8 +215,7 @@ public class PrivateVaultModule: Module {
     return item
   }
 
-  /// Hands the decrypted picture to Photos from memory, so it never becomes a temporary file.
-  private static func saveToPhotos(_ id: String) throws {
+  private static func askForPhotos() throws {
     let answered = DispatchSemaphore(value: 0)
     var status = PHAuthorizationStatus.notDetermined
     PHPhotoLibrary.requestAuthorization(for: .addOnly) {
@@ -193,8 +226,10 @@ public class PrivateVaultModule: Module {
     guard status == .authorized || status == .limited else {
       throw vaultError("ERR_VAULT_PHOTOS", "The app may not add pictures to Photos")
     }
-    let store = try Self.store()
-    let key = try VaultSession.currentKey()
+  }
+
+  /// Hands the decrypted picture to Photos from memory, so it never becomes a temporary file.
+  private static func saveToPhotos(_ id: String, _ store: VaultStore, _ key: SymmetricKey) throws {
     let meta = try JSONSerialization.jsonObject(with: store.readMeta(key, id).meta) as? [String: Any]
     let content = try store.readContent(key, id)
     let options = PHAssetResourceCreationOptions()

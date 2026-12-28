@@ -150,6 +150,21 @@ class VaultStoreTest {
     assertEquals("This is not a vault backup", error.message)
   }
 
+  @Test
+  fun `an empty file does not cut a backup short, and a backup repairs damaged items`() {
+    val from = store()
+    from.saveRecovery(VaultFormat.writeRecovery(key, code))
+    val ids = List(3) { from.put(ByteArray(1000) { 5 }) }
+    val good = backup(from)
+    item(ids[1]).writeBytes(ByteArray(0))
+    assertEquals(VaultStore.RestoreResult(2, 0, 0), store("new").restore(backup(from)))
+    assertEquals(
+      VaultStore.RestoreResult(1, 2, 0),
+      from.restoreBackup(key, code, ByteArrayInputStream(good))
+    )
+    assertArrayEquals(ByteArray(1000) { 5 }, from.content(ids[1]))
+  }
+
   /** The same file is opened by the Swift test, which proves that both systems share one format. */
   @Test
   fun `opens the shared sample backup`() {
