@@ -1,0 +1,7 @@
+appId: com.solodevabu.screenshotorganizer
+---
+# Opens the app as if it was just installed. Android closes the old window up to a second after its
+# data is cleared, and that also kills an app that has been opened again by then.
+- clearState
+- evalScript: ${var end = Date.now() + 2000; while (Date.now() < end) {}}
+- launchApp

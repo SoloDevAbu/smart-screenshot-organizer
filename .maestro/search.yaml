@@ -1,8 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Search understands words and filters
 ---
-- launchApp:
-    clearState: true
+- runFlow: steps/start-fresh.yaml
 - extendedWaitUntil:
     visible: Library
     timeout: 60000
