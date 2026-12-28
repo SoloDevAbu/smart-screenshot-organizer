@@ -14,13 +14,18 @@ export function isRealDate(year: number, month: number, day: number): boolean {
   return year >= 1900 && year < 2100 && date.getMonth() === month && date.getDate() === day;
 }
 
-/** Whether this phone writes 1 February as 1/2 (most countries) or 2/1 (United States). */
+/**
+ * Whether this phone writes 1 February as 1/2 (most countries) or 2/1 (United States). Compares two
+ * days of one month, because not every language writes digits the same way.
+ */
 export function readsDayFirst(): boolean {
-  const sample = new Date(2001, 0, 31).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'numeric',
-  });
-  return /^\D*31/.test(sample);
+  const [second, twelfth] = [2, 12].map(
+    (day) =>
+      new Date(2001, 10, day)
+        .toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' })
+        .match(/\p{Nd}+/u)?.[0],
+  );
+  return second !== twelfth;
 }
 
 /** Reads 3/4/2026 the way the phone writes dates, unless only the other way is possible. */
@@ -61,19 +66,21 @@ const DATE = new RegExp(
       '(?<dotFirst>\\d{1,2})\\.(?<dotSecond>\\d{1,2})\\.(?<dotYear>\\d{4})',
       // 28 Dec, 28th December 2026, 28 Dec '26 and, in messages from banks, 28Dec26.
       `${day('dayBefore')}(?: of)?[ -]?(?<monthAfter>${MONTH_PATTERN})(?:(?<gluedYear>\\d{2})\\b|\\b\\.?` +
-        "(?:,?[ -]*(?<yearAfter>\\d{4})\\b(?!:)|[ -]?['\\u2019-](?<shortYear>\\d{2})\\b)?)",
-      `(?<monthBefore>${MONTH_PATTERN})\\.? ?${day('dayAfter')}\\b(?:,? *(?<yearLast>\\d{4})\\b(?!:))?`,
+        "(?:,?[ -]*(?<yearAfter>(?:19|20)\\d{2})\\b|[ -]?['\\u2019-](?<shortYear>\\d{2})\\b)?)",
+      `(?<monthBefore>${MONTH_PATTERN})\\.? ?${day('dayAfter')}\\b(?:,? *(?<yearLast>(?:19|20)\\d{2})\\b)?`,
       '(?<tomorrow>tomorrow)\\b',
     ].join('|') +
-    ')(?![\\d/%]|[.,:-]\\d)',
+    // Not in the middle of a longer number, and never without a year that follows.
+    ')(?![\\d/%]|[.:-]\\d|,\\d(?!\\d?(?::\\d{2}| ?[ap]\\.?m))|,?[ -]*(?:19|20)\\d{2}\\b)',
   'gi',
 );
 
 // A time needs a colon or "am"/"pm", so that prices and counts are not read as one.
 const TIME =
-  '(\\d{1,2})(?::(\\d{2})(?::\\d{2})?(?: ?([ap])\\.?m\\b)?|(?:\\.(\\d{2}))? ?([ap])\\.?m\\b)';
+  '(?:(?<hour>\\d{1,2}):(?<minute>\\d{2})(?::\\d{2})?(?: ?(?<half>[ap])\\.?m\\b)?' +
+  '|(?<wholeHour>\\d{1,2})(?:\\.(?<dotMinute>\\d{2}))? ?(?<wholeHalf>[ap])\\.?m\\b)';
 const TIME_AFTER = new RegExp(
-  `^(?:T|,? *(?:(?:at|by|from)\\b|[|\\u00b7\\u2022@-])? *|,? *\\n)${TIME}(?![\\d:])`,
+  `^(?:T|,? *(?<joined>(?:at|by|from)\\b|[|\\u00b7\\u2022@-])? *)${TIME}(?![\\d:])`,
   'i',
 );
 const TIME_BEFORE = new RegExp(`(?<![\\d.:])${TIME},? *(?:on\\b|[|\\u00b7\\u2022-])? *$`, 'i');
@@ -81,9 +88,9 @@ const TIME_BEFORE = new RegExp(`(?<![\\d.:])${TIME},? *(?:on\\b|[|\\u00b7\\u2022
 /** "15:30" from the groups of `TIME`, or null when it is not a time of day. */
 function readTime(match: RegExpExecArray | null): string | null {
   if (!match) return null;
-  let hour = Number(match[1]);
-  const minute = Number(match[2] ?? match[4] ?? 0);
-  const half = (match[3] ?? match[5])?.toLowerCase();
+  let hour = Number(match.groups?.hour ?? match.groups?.wholeHour);
+  const minute = Number(match.groups?.minute ?? match.groups?.dotMinute ?? 0);
+  const half = (match.groups?.half ?? match.groups?.wholeHalf)?.toLowerCase();
   if (half) {
     if (hour < 1 || hour > 12) return null;
     hour = (hour % 12) + (half === 'p' ? 12 : 0);
@@ -132,6 +139,10 @@ export function findDates(text: string, takenAt: number, dayFirst: boolean): Fou
     let time: string | null = null;
     const after = TIME_AFTER.exec(text.slice(end, end + 24));
     time = readTime(after);
+    if (match.groups?.tomorrow) {
+      // Alone it is mostly just talk, and a time after it is often when the message was sent.
+      if (!after?.groups?.joined || !time) continue;
+    }
     if (after && time) {
       end += after[0].length;
     } else {
@@ -140,8 +151,6 @@ export function findDates(text: string, takenAt: number, dayFirst: boolean): Fou
       time = readTime(earlier);
       if (earlier && time) start = from + earlier.index;
     }
-    // On its own, "tomorrow" is mostly just talk.
-    if (match.groups?.tomorrow && !time) continue;
     done = end;
     found.push({ start, end, value: time ? `${date}T${time}` : date });
   }

@@ -17,8 +17,13 @@ describe('links and emails', () => {
     // Half a link would open the wrong page.
     ['https://example.com/very/long…', ['https://example.com']],
     ['example.com/very/lo...', ['https://example.com']],
+    [
+      'https://shop.example.com/leave?email=me@mail.com&t=1',
+      ['https://shop.example.com/leave?email=me@mail.com&t=1'],
+    ],
     // Not links.
     ['Thanks.In the end.To be sure', []],
+    ['B.COM (HONS), B.TECH, THANKS.IN CASE', []],
     ['report.pdf v1.2.3 photo.jpg e.g. this', []],
     ['name@okaxis user@example.com', []],
     ['javascript:alert(1) file:///etc/hosts', []],
@@ -38,10 +43,20 @@ describe('phone numbers', () => {
     ['98765 43210 / 91234-56780', ['9876543210', '9123456780']],
     ['Tel: 022 2345 6789', ['02223456789']],
     ['Call 98200 12345 20:16', ['9820012345']],
+    ['+91 98200 12345 3 missed calls', ['+919820012345']],
+    ['+1 415 555 0132 2 new messages', ['+14155550132']],
+    ['98765 43210 2 days ago', ['9876543210']],
+    ['98765 43210 91234 56780', ['9876543210', '9123456780']],
+    ['tel +44 (0)20 7946 0958', ['+442079460958']],
+    ['Order 4049, call 98765 43210', ['9876543210']],
+    ['Customer care: 1860 500 1234', ['18605001234']],
     // Long numbers that are something else.
     ['Order no. 9876543210', []],
     ['UPI transaction ID\n9876543210', []],
     ['A/c 9876543210987', []],
+    ['Customer support ticket 48213377', []],
+    ['Contact us. Order 40499123', []],
+    ['Phone order no. 40499123', []],
     ['4111 1111 1111 1111', []],
     ['1234567890123456789', []],
     ['192.168.100.200', []],
@@ -60,9 +75,14 @@ describe('dates', () => {
     ['5 Jan', ['2027-01-05']],
     ['30 Nov at 9am', ['2026-11-30T09:00']],
     ['Dec 28 10:30', ['2026-12-28T10:30']],
+    ['15 Aug 2019,10:31 AM', ['2019-08-15T10:31']],
+    ['28/12/2026,10:31', ['2026-12-28T10:31']],
+    ['meet tomorrow at 5 pm', ['2026-12-21T17:00']],
     // Not dates.
     ['31/02/2026 45/13/2026', []],
     ['you may 2 times, 24/7, 1/2 cup', []],
+    ['ok see you tomorrow 18:05', []],
+    ['see you tomorrow\n7:33 PM', []],
     ['tomorrow is fine', []],
     ['Version 10.0.19045 Build 2026.11.4', []],
   ])('%s', (text, expected) => expect(values('date', text)).toEqual(expected));
@@ -81,6 +101,8 @@ describe('prices', () => {
     ['1.234,56 €', ['EUR 1234.56']],
     ['£9.50 US$5 A$ 3', ['GBP 9.50', 'USD 5', 'AUD 3']],
     ['₹1.5 lakh, ₹2 Cr, $3.2M', ['INR 150000', 'INR 20000000', 'USD 3200000']],
+    ['₹799 M L XL, $25 M, Rs 45 L', ['INR 799', 'USD 25', 'INR 45']],
+    ['HK$50 CA$51 R$ 52 NZ$20 MX$9', ['HKD 50', 'CAD 51', 'BRL 52', 'NZD 20', 'MXN 9']],
     ['₹0.00 and 50% off', []],
     ['cars 500, 4 usdc, 12 inrush', []],
   ])('%s', (text, expected) => expect(values('price', text)).toEqual(expected));
@@ -95,6 +117,14 @@ describe('addresses', () => {
     ],
     ['We moved to 48 Temple Road', []],
     ['Address: 48 Temple Road', ['48 Temple Road']],
+    [
+      'MG Road, Bengaluru, Karnataka 560038 Phone 98765 43210',
+      ['MG Road, Bengaluru, Karnataka 560038'],
+    ],
+    ['Block card OTP - 482913', []],
+    ['Pay near you\nOTP - 482913', []],
+    ['15 min drive\nAirport, 20 min drive\n10 minutes from the main road', []],
+    ['15 GB Google Drive\n64 GB USB Drive', []],
     ['Order total 560001', []],
     ['5 St Louis fans', []],
   ])('%s', (text, expected) => expect(values('address', text)).toEqual(expected));

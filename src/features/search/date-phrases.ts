@@ -29,7 +29,7 @@ const PHRASE = new RegExp(
     `|(?<month>${MONTH_PATTERN}) (?<monthYear>\\d{4})` +
     '|(?<monthOnly>january|february|march|april|june|july|august|september|october|november|december)' +
     '|(?<isoYear>\\d{4})-(?<isoMonth>\\d{1,2})-(?<isoDay>\\d{1,2})' +
-    '|(?<first>\\d{1,2})/(?<second>\\d{1,2})/(?<numericYear>\\d{4}|\\d{2})' +
+    '|(?<first>\\d{1,2})(?<mark>[-/.])(?<second>\\d{1,2})\\k<mark>(?<numericYear>\\d{4}|\\d{2})' +
     '|(?<year>20\\d{2}))(?![\\p{L}\\p{N}])',
   'giu',
 );

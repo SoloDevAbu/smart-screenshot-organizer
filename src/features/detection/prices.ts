@@ -3,23 +3,21 @@ import type { Found } from './links';
 const CODES: Record<string, string> = {
   '\u20b9': 'INR',
   rs: 'INR',
-  inr: 'INR',
   $: 'USD',
   us$: 'USD',
-  usd: 'USD',
   '\u20ac': 'EUR',
-  eur: 'EUR',
   '\u00a3': 'GBP',
-  gbp: 'GBP',
   '\u00a5': 'JPY',
-  jpy: 'JPY',
-  aed: 'AED',
-  sgd: 'SGD',
-  s$: 'SGD',
-  aud: 'AUD',
   a$: 'AUD',
-  cad: 'CAD',
+  au$: 'AUD',
   c$: 'CAD',
+  ca$: 'CAD',
+  hk$: 'HKD',
+  mx$: 'MXN',
+  nt$: 'TWD',
+  nz$: 'NZD',
+  r$: 'BRL',
+  s$: 'SGD',
 };
 const SCALES: Record<string, number> = {
   k: 1e3,
@@ -36,10 +34,11 @@ const SCALES: Record<string, number> = {
   billion: 1e9,
 };
 
-const SIGN = '\\u20b9|(?:(?<![a-z])(?:us|[sac]))?\\$|\\u20ac|\\u00a3|\\u00a5';
+const SIGN = '\\u20b9|(?<![a-z])(?:us|au|ca|hk|mx|nt|nz|[acrs])?\\$|\\u20ac|\\u00a3|\\u00a5';
 const WORD = 'inr|usd|eur|gbp|jpy|aed|sgd|aud|cad';
 const NUMBER = '(\\d{1,3}(?:[,.]\\d{2,3})+(?:[.,]\\d{1,2})?|\\d{1,12}(?:[.,]\\d{1,2})?)(?![\\d])';
-const SCALE = '(?: ?(k|l|lacs?|lakhs?|mn?|million|cr|crores?|bn?|billion)\\b)?';
+// "₹5L" is five lakh, but in "₹799 M L XL" the letters are sizes.
+const SCALE = '(?:([klmb]|cr|mn|bn)\\b| ?(lacs?|lakhs?|mn|million|cr|crores?|bn|billion)\\b)?';
 const PRICE = new RegExp(
   `(?:(${SIGN})|(?<![a-z\\d])(rs\\b\\.?|rs\\.?(?=\\d)|${WORD})) ?${NUMBER}${SCALE}` +
     // After the number, "Rs" and codes are common, "$" and the pound sign are not.
@@ -58,16 +57,16 @@ function readNumber(written: string): number {
 export function findPrices(text: string): Found[] {
   const found: Found[] = [];
   for (const match of text.matchAll(PRICE)) {
-    const currency = (match[1] ?? match[2] ?? match[6] ?? match[7] ?? 'rs')
+    const currency = (match[1] ?? match[2] ?? match[7] ?? match[8] ?? 'rs')
       .toLowerCase()
       .replace('.', '');
-    const scale = SCALES[(match[4] ?? '').toLowerCase().replace(/s$/, '')] ?? 1;
-    const amount = readNumber(match[3] ?? match[5] ?? '') * scale;
+    const scale = SCALES[(match[4] ?? match[5] ?? '').toLowerCase().replace(/s$/, '')] ?? 1;
+    const amount = readNumber(match[3] ?? match[6] ?? '') * scale;
     if (!(amount > 0)) continue;
     found.push({
       start: match.index,
       end: match.index + match[0].length,
-      value: `${CODES[currency] ?? 'INR'} ${Number.isInteger(amount) ? amount : amount.toFixed(2)}`,
+      value: `${CODES[currency] ?? currency.toUpperCase()} ${Number.isInteger(amount) ? amount : amount.toFixed(2)}`,
     });
   }
   return found;

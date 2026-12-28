@@ -1,5 +1,5 @@
 import { LIST_COLUMNS, type ScreenshotListItem } from '@/db/screenshots';
-import type { Category, Reader, SqlValue } from '@/db/types';
+import { ScreenshotStatus, type Category, type Reader, type SqlValue } from '@/db/types';
 
 import { parseQuery, type Tag } from './parse-query';
 
@@ -89,7 +89,10 @@ export async function search(
   }
   if (query.range) add('s.taken_at >= ? AND s.taken_at < ?', query.range.from, query.range.to);
   if (request.period !== 'any') add('s.taken_at >= ?', periodStart(request.period, now));
-  if (request.category) add('s.category = ?', request.category);
+  // Screenshots that were not read yet have no real category.
+  if (request.category) {
+    add(`s.category = ? AND s.status <> ${ScreenshotStatus.Pending}`, request.category);
+  }
   if (request.tagId !== null) {
     add('s.id IN (SELECT screenshot_id FROM screenshot_tags WHERE tag_id = ?)', request.tagId);
   }
@@ -111,7 +114,8 @@ export async function search(
 
 export async function countByCategory(db: Reader): Promise<Partial<Record<Category, number>>> {
   const rows = await db.getAllAsync<{ category: Category; n: number }>(
-    'SELECT category, COUNT(*) AS n FROM screenshots GROUP BY category',
+    `SELECT category, COUNT(*) AS n FROM screenshots WHERE status <> ${ScreenshotStatus.Pending}
+     GROUP BY category`,
     [],
   );
   return Object.fromEntries(rows.map((row) => [row.category, row.n]));

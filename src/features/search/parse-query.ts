@@ -69,32 +69,38 @@ export function parseQuery(
       return ' ';
     });
 
+  const tagWords = tags.map((tag) => ({ ...tag, words: toWords(simplify(tag.name)) }));
+  const addAlternative = (words: string, other: Pick<Alternative, 'category' | 'range'>) => {
+    const match = toFtsQuery(words);
+    if (match === null) return;
+    // One letter would fit nearly every tag.
+    const wanted = toWords(simplify(words));
+    const matching = tagWords.filter((tag) =>
+      wanted.every((word) => word.length > 1 && tag.words.some((part) => part.startsWith(word))),
+    );
+    if (!other.category && !other.range && matching.length === 0) {
+      textOnly.push(words);
+      return;
+    }
+    parsed.alternatives.push({ match, ...other, tagIds: matching.map((tag) => tag.id) });
+    if (other.range) parsed.understood.push(other.range.label);
+    if (other.category) parsed.understood.push(CATEGORY_LABELS[other.category]);
+    for (const { name } of matching) parsed.understood.push(`#${name}`);
+  };
+
   const phrase = findDatePhrase(open, now, dayFirst);
   if (phrase) {
-    const match = toFtsQuery(open.slice(phrase.start, phrase.end));
+    const words = open.slice(phrase.start, phrase.end);
     open = `${open.slice(0, phrase.start)} ${open.slice(phrase.end)}`;
-    if (phrase.isRelative) parsed.range = phrase.range;
-    else if (match) parsed.alternatives.push({ match, range: phrase.range });
-    parsed.understood.push(phrase.range.label);
-  }
-
-  const tagWords = tags.map((tag) => ({ ...tag, words: toWords(simplify(tag.name)) }));
-  for (const word of toWords(open)) {
-    const simple = simplify(word);
-    const category = CATEGORY_WORDS.get(simple);
-    // One letter would fit nearly every tag.
-    const matching = tagWords.filter(
-      (tag) => simple.length > 1 && tag.words.some((part) => part.startsWith(simple)),
-    );
-    const match = toFtsQuery(word);
-    if (match === null) continue;
-    if (!category && matching.length === 0) {
-      textOnly.push(word);
-      continue;
+    if (phrase.isRelative) {
+      parsed.range = phrase.range;
+      parsed.understood.push(phrase.range.label);
+    } else {
+      addAlternative(words, { range: phrase.range });
     }
-    parsed.alternatives.push({ match, category, tagIds: matching.map((tag) => tag.id) });
-    if (category) parsed.understood.push(CATEGORY_LABELS[category]);
-    for (const { name } of matching) parsed.understood.push(`#${name}`);
+  }
+  for (const word of toWords(open)) {
+    addAlternative(word, { category: CATEGORY_WORDS.get(simplify(word)) });
   }
   parsed.match = toFtsQuery(textOnly.join(' '));
   parsed.understood = Array.from(new Set(parsed.understood));

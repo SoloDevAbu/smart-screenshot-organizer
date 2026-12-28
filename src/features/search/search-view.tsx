@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { Body, Button, Card } from '@/components/ui';
+import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
+import { catchUp } from '@/features/indexing/catch-up';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
 
 import { Results } from './results';
@@ -175,11 +177,22 @@ function Empty() {
 
 export function SearchView() {
   const insets = useSafeAreaInsets();
-  const { items, refresh, loadMore } = useSearch();
+  const { items, answered, refresh, loadMore } = useSearch();
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
+      const update = () => {
+        void refresh();
+        // Again once everything is read and sorted, which may take a while.
+        getDatabase()
+          .then(catchUp)
+          .then(refresh, () => undefined);
+      };
+      update();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') update();
+      });
+      return () => subscription.remove();
     }, [refresh]),
   );
 
@@ -198,6 +211,7 @@ export function SearchView() {
       <View className="h-3" />
       <Results
         items={items}
+        question={answered}
         header={<Filters />}
         empty={<Empty />}
         onEndReached={() => void loadMore()}

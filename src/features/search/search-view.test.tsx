@@ -16,6 +16,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) =>
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
+jest.mock('@/features/indexing/catch-up', () => ({ catchUp: async () => undefined }));
 jest.mock('./search', () => ({
   ...jest.requireActual<typeof import('./search')>('./search'),
   search: jest.fn(),

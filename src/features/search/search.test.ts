@@ -35,6 +35,8 @@ describe('parseQuery', () => {
     ['28 dec', '2025-12-28', '2025-12-28'],
     ['Dec 5th 2026', '2026-12-5', '2026-12-5'],
     ['5/12/26', '2026-12-5', '2026-12-5'],
+    ['5-12-2026', '2026-12-5', '2026-12-5'],
+    ['5.12.2026', '2026-12-5', '2026-12-5'],
     ['2026-12-05', '2026-12-5', '2026-12-5'],
     ['2024', '2024-1-1', '2024-12-31'],
   ])('understands "%s"', (input, from, to) => expect(range(input)).toEqual([from, to]));
@@ -79,7 +81,8 @@ describe('search', () => {
       }
       await tx.execAsync(
         `INSERT INTO tags VALUES (1, 'Road trip');
-         INSERT INTO screenshot_tags VALUES (5, 1), (1, 1);`,
+         INSERT INTO tags VALUES (2, '2024 taxes');
+         INSERT INTO screenshot_tags VALUES (5, 1), (1, 1), (2, 2);`,
       );
     });
   });
@@ -97,6 +100,7 @@ describe('search', () => {
     // Taken then, or showing that date.
     [{ text: 'december 2026' }, [1, 3, 4]],
     [{ text: 'road' }, [1, 5]],
+    [{ text: '2024 taxes' }, [2]],
     [{ text: 'yesterday' }, [1]],
     [{ text: '?!' }, []],
     [{ category: 'payments' }, [1, 2]],

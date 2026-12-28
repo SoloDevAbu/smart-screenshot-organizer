@@ -111,7 +111,8 @@ function shapePoints(category: Category, text: string, items: readonly DetectedI
   }
   if (category === 'conversations') {
     const times = text.match(/\b\d{1,2}:\d{2}(?: ?[ap]m)?\b\W{0,4}$/gim)?.length ?? 0;
-    return times >= 3 ? 3 : times === 2 ? 1 : 0;
+    // Never enough alone: alarms and timetables look the same.
+    return times >= 3 ? 2 : times === 2 ? 1 : 0;
   }
   return 0;
 }
@@ -124,7 +125,7 @@ export function categorize(input: string, items: readonly DetectedItem[]): Categ
   for (const { category, rules } of COMPILED) {
     let score = shapePoints(category, text, items);
     const shown: string[] = [];
-    if (score === 3) shown.push('several message times');
+    if (score === 2) shown.push('several message times');
     const seen = new Set<string>();
     for (const { points, pattern } of rules) {
       for (const [match] of text.matchAll(pattern)) {

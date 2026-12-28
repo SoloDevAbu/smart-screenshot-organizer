@@ -37,13 +37,18 @@ function trimEnd(link: string): string {
   }
 }
 
-export function findLinks(text: string): Found[] {
+/**
+ * Emails are read between the two kinds: a link may contain an email address, and the end of an
+ * email address looks like a bare link.
+ */
+export function findLinks(text: string, kind: 'explicit' | 'bare'): Found[] {
   const found: Found[] = [];
   for (const match of text.matchAll(LINK)) {
-    const bare = !match[1] && !/^www\./i.test(match[0]);
+    const isBare = !match[1] && !/^www\./i.test(match[0]);
+    if (isBare !== (kind === 'bare')) continue;
     const host = /^(?:https?:\/\/)?[^/?#:]+/i.exec(match[0])?.[0] ?? '';
-    // Sentences that lost the space after the full stop: "Thanks.In", "soon.To".
-    if (bare && /\.[A-Z][a-z]+$/.test(host)) continue;
+    // Sentences that lost the space after the full stop, and degrees: "Thanks.In", "B.COM".
+    if (isBare && /\.[a-z]*[A-Z][a-zA-Z]*$/.test(host)) continue;
     const following = text.slice(match.index + match[0].length, match.index + match[0].length + 3);
     // Screens shorten long links. Half a link leads nowhere, so only the site is kept.
     const shortened = /(?:\u2026|\.\.\.?)$/.test(match[0]) || /^(?:\u2026|\.\.)/.test(following);

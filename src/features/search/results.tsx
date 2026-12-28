@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { FlatList, Image, View } from 'react-native';
 
 import type { ScreenshotListItem } from '@/db/screenshots';
@@ -7,17 +7,26 @@ const COLUMNS = 3;
 
 export function Results({
   items,
+  question,
   header,
   empty,
   onEndReached,
 }: {
   items: ScreenshotListItem[];
+  /** What `items` answers. When it changes, the list starts at the top again. */
+  question: unknown;
   header: ReactElement;
   empty: ReactElement;
   onEndReached: () => void;
 }) {
+  const list = useRef<FlatList<ScreenshotListItem>>(null);
+  useEffect(() => {
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [question]);
+
   return (
     <FlatList
+      ref={list}
       data={items}
       numColumns={COLUMNS}
       keyExtractor={(item) => String(item.id)}
