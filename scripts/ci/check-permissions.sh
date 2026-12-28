@@ -6,6 +6,7 @@ allowed=(
   android.permission.WAKE_LOCK                  # WorkManager: finish the current image
   android.permission.RECEIVE_BOOT_COMPLETED     # WorkManager: continue indexing after a restart
   android.permission.FOREGROUND_SERVICE         # WorkManager: declared, never started
+  android.permission.USE_BIOMETRIC              # Vault: the system's fingerprint, face or PIN prompt
   "$APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" # AndroidX: private to the app
 )
 found=$("$(android_tool aapt2)" dump permissions "$1" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u)

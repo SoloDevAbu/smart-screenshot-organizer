@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.solodevabu.privatevault'
+version = '1.0.0'
+
+android {
+  namespace "com.solodevabu.privatevault"
+  // CI builds the release app, so its tests reuse the same compiled code.
+  testBuildType "release"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}

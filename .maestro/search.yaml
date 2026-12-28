@@ -1,7 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Search understands words and filters
 ---
-- runFlow: steps/start-fresh.yaml
+- runFlow: steps/start-clean.yaml
 - extendedWaitUntil:
     visible: Library
     timeout: 60000
