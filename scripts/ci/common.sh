@@ -42,3 +42,14 @@ log_images() {
     echo "::endgroup::"
   done
 }
+
+# Gives the test screenshots the date in their name. Git does not keep file dates, and phones use
+# them for images that say nothing else about when they were taken.
+date_test_images() {
+  local file stamp
+  for file in .maestro/media/Screenshot_*.png; do
+    stamp=${file##*Screenshot_}
+    stamp=${stamp%.png}
+    touch -t "${stamp:0:8}${stamp:9:4}.${stamp:13:2}" "$file"
+  done
+}

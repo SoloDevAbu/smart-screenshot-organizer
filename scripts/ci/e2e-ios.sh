@@ -16,6 +16,7 @@ limit 420 xcrun simctl bootstatus "$device" -b
 step "Installing the app"
 limit 120 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
+date_test_images
 limit 120 xcrun simctl addmedia "$device" .maestro/media/*.png
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000

@@ -41,6 +41,7 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 done
 adb install "$1"
 adb shell mkdir -p /sdcard/Pictures/Screenshots
+date_test_images
 adb push .maestro/media/. /sdcard/Pictures/Screenshots/
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 adb logcat -c
