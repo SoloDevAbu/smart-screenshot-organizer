@@ -1,6 +1,8 @@
 package com.solodevabu.screenshotengine
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -13,14 +15,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Works through the queue. The foreground app and the background worker share it, one at a time. */
+/**
+ * Works through the queue. The open app and the background worker take turns, one [run] at a time,
+ * so both should use small limits. Only one text recognition model is ever in memory.
+ */
 object QueueRunner {
   private val running = Mutex()
 
   fun queue(context: Context) = WorkQueue(File(context.filesDir, "screenshot-engine"))
 
   /** Stops between images when cancelled, never in the middle of one. */
-  suspend fun run(context: Context, limit: Int = Int.MAX_VALUE): Int = running.withLock {
+  suspend fun run(context: Context, limit: Int): Int = running.withLock {
     withContext(Dispatchers.Default) {
       val queue = queue(context)
       var finished = 0
@@ -28,7 +33,7 @@ object QueueRunner {
         while (finished < limit && !isTooHot(context)) {
           ensureActive()
           val claim = queue.claim() ?: break
-          val line = resultFor(processor, queue, claim) ?: continue
+          val line = resultFor(context, processor, queue, claim)
           try {
             queue.complete(claim, line)
           } catch (error: IOException) {
@@ -43,20 +48,41 @@ object QueueRunner {
     }
   }
 
-  /** The line to store, or null to try this image again. */
-  private fun resultFor(processor: ImageProcessor, queue: WorkQueue, claim: WorkQueue.Claim): String? {
+  /**
+   * The line to store. Other errors than the ones handled here say nothing about the image, for
+   * example when the recognizer cannot start. They end the run, and the next run tries again.
+   */
+  private fun resultFor(
+    context: Context,
+    processor: ImageProcessor,
+    queue: WorkQueue,
+    claim: WorkQueue.Claim
+  ): String {
     if (claim.attempt > WorkQueue.MAX_ATTEMPTS) return failure(claim.id, "Failed repeatedly")
     return try {
       success(claim.id, processor.process(Uri.parse(claim.uri)))
     } catch (error: SecurityException) {
-      // Photo access was withdrawn. Keep the queue for when it is granted again.
+      if (canReadPhotos(context)) return failure(claim.id, "No access to this image")
+      // All photo access was withdrawn. Keep the queue for when it is granted again.
       queue.release(claim)
       throw error
     } catch (error: IOException) {
       failure(claim.id, error.message ?: "Not a readable image")
-    } catch (error: Exception) {
-      null
     }
+  }
+
+  /** True as well when the person shares only some photos. */
+  private fun canReadPhotos(context: Context): Boolean {
+    val permissions = when {
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> listOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+      )
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+        listOf(Manifest.permission.READ_MEDIA_IMAGES)
+      else -> listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+    return permissions.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
   }
 
   private fun success(id: Long, image: ProcessedImage) = JSONObject()

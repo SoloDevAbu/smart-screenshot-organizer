@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.ImageDecoder
 import android.graphics.Rect
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -33,7 +34,13 @@ class ImageProcessor(private val context: Context) : Closeable {
     if (width <= 0 || height <= 0) throw IOException("Not a readable image")
 
     val isTall = height > MAX_RATIO * width && width.toLong() * height > MAX_PIXELS
-    return if (isTall) processTall(uri, width, height) else processWhole(uri, width, height)
+    if (!isTall || isTurned(uri)) return processWhole(uri, width, height)
+    val decoder = regionDecoder(uri) ?: return processWhole(uri, width, height)
+    try {
+      return processTall(uri, decoder)
+    } finally {
+      decoder.recycle()
+    }
   }
 
   override fun close() {
@@ -43,7 +50,7 @@ class ImageProcessor(private val context: Context) : Closeable {
   private fun processWhole(uri: Uri, width: Int, height: Int): ProcessedImage {
     val bitmap = decode(uri, width, height)
     try {
-      val text = recognize(bitmap).text
+      val text = recognize(bitmap)?.text.orEmpty()
       // Decoding applies the rotation stored in photos, which the size in the file ignores.
       val isRotated = width != height && (width > height) != (bitmap.width > bitmap.height)
       val (shownWidth, shownHeight) = if (isRotated) height to width else width to height
@@ -53,46 +60,58 @@ class ImageProcessor(private val context: Context) : Closeable {
     }
   }
 
-  private fun processTall(uri: Uri, width: Int, height: Int): ProcessedImage {
+  private fun processTall(uri: Uri, decoder: BitmapRegionDecoder): ProcessedImage {
+    val (width, height) = decoder.width to decoder.height
     var sample = 1
     while (width / sample > MAX_STRIP_WIDTH) sample *= 2
     val stripHeight = (MAX_PIXELS / (width / sample)).toInt() * sample
-    val lines = ArrayList<String>()
-    val decoder = open(uri).use {
-      @Suppress("DEPRECATION") // The replacement needs Android 12.
-      BitmapRegionDecoder.newInstance(it, false)
-    } ?: throw IOException("Not a readable image")
-    try {
-      val options = BitmapFactory.Options().apply { inSampleSize = sample }
-      for (strip in Strips.split(height, stripHeight, STRIP_OVERLAP * sample)) {
-        val area = Rect(0, strip.rows.first, width, strip.rows.last + 1)
-        val bitmap = decoder.decodeRegion(area, options) ?: throw IOException("Not a readable image")
-        try {
-          recognize(bitmap).textBlocks.flatMap { it.lines }.addOwned(lines, strip, sample)
-        } finally {
-          bitmap.recycle()
+    val lines = Strips.Lines(STRIP_MARGIN * sample)
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    for (strip in Strips.split(height, stripHeight, STRIP_OVERLAP * sample)) {
+      val area = Rect(0, strip.rows.first, width, strip.rows.last + 1)
+      val bitmap = decoder.decodeRegion(area, options) ?: throw IOException("Not a readable image")
+      try {
+        val found = recognize(bitmap)?.textBlocks.orEmpty().flatMap { it.lines }.mapNotNull { line ->
+          line.boundingBox?.let { Strips.Line(line.text, strip.rows.first + it.centerY() * sample) }
         }
+        lines.add(strip, found)
+      } finally {
+        bitmap.recycle()
       }
-    } finally {
-      decoder.recycle()
     }
     val small = decodeSampled(uri, width, height, HASH_PIXELS)
     try {
-      return ProcessedImage(lines.joinToString("\n"), hash(small), width, height)
+      return ProcessedImage(lines.text, hash(small), width, height)
     } finally {
       small.recycle()
     }
   }
 
-  private fun List<Text.Line>.addOwned(into: MutableList<String>, strip: Strips.Strip, sample: Int) {
-    for (line in this) {
-      val middle = line.boundingBox?.centerY() ?: continue
-      if (strip.rows.first + middle * sample in strip.owned) into.add(line.text)
+  /** Whether the file asks to be shown rotated, which reading it in strips would ignore. */
+  private fun isTurned(uri: Uri): Boolean = try {
+    val normal = listOf(ExifInterface.ORIENTATION_UNDEFINED, ExifInterface.ORIENTATION_NORMAL)
+    open(uri).use {
+      ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, normal.first()) !in normal
     }
+  } catch (error: IOException) {
+    false // A format without this information.
   }
 
-  private fun recognize(bitmap: Bitmap): Text =
-    Tasks.await(recognizer.value.process(InputImage.fromBitmap(bitmap, 0)))
+  /** Null for formats that cannot be read in strips, such as GIF. */
+  private fun regionDecoder(uri: Uri): BitmapRegionDecoder? = try {
+    open(uri).use {
+      @Suppress("DEPRECATION") // The replacement needs Android 12.
+      BitmapRegionDecoder.newInstance(it, false)
+    }
+  } catch (error: IOException) {
+    null
+  }
+
+  /** Null if the image is too small for the recognizer, and so for any text. */
+  private fun recognize(bitmap: Bitmap): Text? {
+    if (minOf(bitmap.width, bitmap.height) < MIN_SIDE) return null
+    return Tasks.await(recognizer.value.process(InputImage.fromBitmap(bitmap, 0)))
+  }
 
   private fun hash(bitmap: Bitmap) = PerceptualHash.compute(bitmap.width, bitmap.height) { y, row ->
     bitmap.getPixels(row, 0, row.size, 0, y, row.size, 1)
@@ -150,5 +169,11 @@ class ImageProcessor(private val context: Context) : Closeable {
 
     /** More than two lines of large text, so every line is complete in at least one strip. */
     const val STRIP_OVERLAP = 200
+
+    /** Two readings of the same line differ by less than this. */
+    const val STRIP_MARGIN = 16
+
+    /** ML Kit rejects anything smaller. */
+    const val MIN_SIDE = 32
   }
 }

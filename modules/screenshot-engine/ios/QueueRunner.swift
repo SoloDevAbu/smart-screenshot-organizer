@@ -1,15 +1,15 @@
 import Foundation
 
-/// Works through the queue. The foreground app and the background task share it, one at a time.
+/// Works through the queue. The open app and the background task take turns on `dispatchQueue`, so
+/// both should use small limits.
 enum QueueRunner {
   static let dispatchQueue = DispatchQueue(label: "screenshot-engine", qos: .utility)
 
-  /// `shouldStop` is asked before every image, so an orderly stop never interrupts one.
-  static func run(limit: Int = .max, shouldStop: () -> Bool = { false }) throws -> Int {
+  static func run(limit: Int) throws -> Int {
     let queue = try WorkQueue.shared()
     var finished = 0
-    while finished < limit, !shouldStop(), !isTooHot, let claim = try queue.claim() {
-      guard let result = result(for: claim) else { continue }
+    while finished < limit, !isTooHot, let claim = try queue.claim() {
+      let result = try result(for: claim)
       do {
         let line = try JSONSerialization.data(withJSONObject: result)
         try queue.complete(claim, resultLine: String(decoding: line, as: UTF8.self))
@@ -23,8 +23,9 @@ enum QueueRunner {
     return finished
   }
 
-  /// What to store, or nil to try this image again.
-  private static func result(for claim: WorkQueue.Claim) -> [String: Any]? {
+  /// What to store. Errors other than `ImageError` say nothing about the image, for example when
+  /// Vision cannot start. They end the run, and the next run tries again.
+  private static func result(for claim: WorkQueue.Claim) throws -> [String: Any] {
     if claim.attempt > WorkQueue.maxAttempts {
       return ["id": claim.id, "error": "Failed repeatedly"]
     }
@@ -36,8 +37,6 @@ enum QueueRunner {
       ]
     } catch let error as ImageError {
       return ["id": claim.id, "error": error.localizedDescription]
-    } catch {
-      return nil
     }
   }
 

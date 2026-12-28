@@ -10,7 +10,15 @@ let running: Promise<void> | null = null;
 async function run(db: Database): Promise<void> {
   const save = () => drainResults((results) => saveIndexResults(db, results));
   await save();
-  while ((await processPending(BATCH)) > 0) await save();
+  let finished = 0;
+  do {
+    try {
+      finished = await processPending(BATCH);
+    } finally {
+      // Also after 0 or an error: the background worker takes turns and may have finished some.
+      await save();
+    }
+  } while (finished > 0);
 }
 
 /**

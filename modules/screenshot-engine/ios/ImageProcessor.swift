@@ -31,6 +31,10 @@ enum ImageProcessor {
   private static let maxRatio = 2.6
   /// More than two lines of large text, so every line is complete in at least one strip.
   private static let stripOverlap = 200
+  /// Two readings of the same line differ by less than this many rows.
+  private static let stripMargin = 16
+  /// Too small for Vision, and so for any text.
+  private static let minSide = 32
 
   /// Throws `ImageError` if this is not a usable image.
   static func process(uri: String) throws -> ProcessedImage {
@@ -74,22 +78,30 @@ enum ImageProcessor {
   }
 
   private static func readText(_ image: CGImage) throws -> String {
+    if min(image.width, image.height) < minSide { return "" }
     let stripHeight = max(Int(maxPixels) / image.width, 2 * stripOverlap)
-    let lines = try split(height: image.height, stripHeight: stripHeight, overlap: stripOverlap)
-      .flatMap { strip in
-        try autoreleasepool { () -> [String] in
-          let area = CGRect(x: 0, y: strip.rows.lowerBound, width: image.width, height: strip.rows.count)
-          guard let part = image.cropping(to: area) else { throw ImageError.unreadable }
-          return try recognize(part).filter { line in
-            let middle = Double(strip.rows.lowerBound) + line.middle * Double(strip.rows.count)
-            return strip.owned.contains(min(Int(middle), image.height - 1))
-          }.map(\.text)
-        }
+    var lines: [(text: String, middle: Int)] = []
+    for strip in split(height: image.height, stripHeight: stripHeight, overlap: stripOverlap) {
+      let area = CGRect(x: 0, y: strip.rows.lowerBound, width: image.width, height: strip.rows.count)
+      let found = try autoreleasepool {
+        guard let part = image.cropping(to: area) else { throw ImageError.unreadable }
+        return try recognize(part)
       }
-    return lines.joined(separator: "\n")
+      // The same line can be measured a few rows apart in two strips, so near a border both may
+      // offer it, and the repeat is dropped.
+      let owned = (strip.owned.lowerBound - stripMargin)..<(strip.owned.upperBound + stripMargin)
+      let new = found.map { line in
+        (text: line.text, middle: strip.rows.lowerBound + Int(line.middle * Double(strip.rows.count)))
+      }.filter { line in
+        owned.contains(line.middle)
+          && !lines.contains { $0.text == line.text && abs($0.middle - line.middle) <= stripMargin }
+      }
+      lines += new
+    }
+    return lines.map(\.text).joined(separator: "\n")
   }
 
-  /// Overlapping strips of a tall image. Every row, and so every line of text, is owned by one strip.
+  /// Overlapping strips of a tall image. Every row is owned by exactly one strip.
   static func split(
     height: Int, stripHeight: Int, overlap: Int
   ) -> [(rows: Range<Int>, owned: Range<Int>)] {

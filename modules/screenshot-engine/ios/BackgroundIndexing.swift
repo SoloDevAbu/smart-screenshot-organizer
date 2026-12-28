@@ -11,14 +11,19 @@ enum BackgroundIndexing {
     BGTaskScheduler.shared.register(
       forTaskWithIdentifier: identifier, using: DispatchQueue.global(qos: .utility)
     ) { task in
-      // Set at once, even if the app itself is still working: iOS kills apps that miss it.
-      let stop = StopFlag()
-      task.expirationHandler = { stop.set() }
-      let succeeded = QueueRunner.dispatchQueue.sync {
-        (try? QueueRunner.run(shouldStop: { stop.isSet })) != nil
-      }
       if UserDefaults.standard.bool(forKey: enabledKey) { try? submit() }
-      task.setTaskCompleted(success: succeeded && !stop.isSet)
+      let completion = Completion(task)
+      // Answers at once, even if the open app is still working: iOS kills apps that are late.
+      task.expirationHandler = { completion.finish(success: false) }
+      do {
+        // One image per turn, so the open app never waits long.
+        while !completion.isFinished,
+          try QueueRunner.dispatchQueue.sync(execute: { try QueueRunner.run(limit: 1) }) > 0
+        {}
+        completion.finish(success: true)
+      } catch {
+        completion.finish(success: false)
+      }
     }
   }
 
@@ -46,20 +51,28 @@ enum BackgroundIndexing {
   }
 }
 
-private final class StopFlag {
+/// Reports the end of a task exactly once.
+private final class Completion {
+  private let task: BGTask
   private let lock = NSLock()
-  private var value = false
+  private var finished = false
 
-  var isSet: Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    return value
+  init(_ task: BGTask) {
+    self.task = task
   }
 
-  func set() {
+  var isFinished: Bool {
     lock.lock()
     defer { lock.unlock() }
-    value = true
+    return finished
+  }
+
+  func finish(success: Bool) {
+    lock.lock()
+    defer { lock.unlock() }
+    if finished { return }
+    finished = true
+    task.setTaskCompleted(success: success)
   }
 }
 

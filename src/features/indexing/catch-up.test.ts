@@ -51,3 +51,16 @@ it('still indexes now when background work cannot be scheduled', async () => {
   expect(processPending).toHaveBeenCalled();
   close();
 });
+
+it('stores what the background worker finished while the app waited for its turn', async () => {
+  const { db, close } = await openTestDatabase();
+  jest.mocked(drainResults).mockReset().mockResolvedValue(0);
+  jest.mocked(processPending).mockReset().mockResolvedValue(0);
+  await catchUp(db);
+  expect(drainResults).toHaveBeenCalledTimes(2);
+
+  jest.mocked(processPending).mockRejectedValue(new Error('recognizer not ready'));
+  await expect(catchUp(db)).rejects.toThrow('recognizer not ready');
+  expect(drainResults).toHaveBeenCalledTimes(4);
+  close();
+});
