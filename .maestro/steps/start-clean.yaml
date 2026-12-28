@@ -5,4 +5,19 @@ name: Start the app as if it was just installed
 # that has been opened again by then, and nothing restarts it.
 - clearState
 - evalScript: ${var end = Date.now() + 2000; while (Date.now() < end) {}}
-- launchApp
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - launchApp
+# On iPhone, clearing means installing again. A busy simulator can need over half a minute before it
+# starts such an app, and Maestro then reports a crash.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - retry:
+          maxRetries: 2
+          commands:
+            - launchApp
+            - extendedWaitUntil:
+                visible: Library
+                timeout: 60000
