@@ -24,6 +24,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.DigestInputStream
+import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -182,9 +183,9 @@ class PrivateVaultModule : Module() {
     }
   }
 
-  private fun confirm(reason: String): suspend (javax.crypto.Cipher?) -> Unit = { cipher ->
+  private fun confirm(reason: String): suspend (Cipher?) -> Cipher? = { cipher ->
     Authenticator.confirm(appContext.throwingActivity, reason, cipher, screenLock)
-    ticket = VaultSession.ticket()
+      .also { ticket = VaultSession.ticket() }
   }
 
   private suspend fun <T> io(body: () -> T): T = withContext(Dispatchers.IO) { body() }

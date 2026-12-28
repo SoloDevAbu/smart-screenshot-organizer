@@ -22,22 +22,23 @@ import kotlinx.coroutines.withContext
 internal object Authenticator {
   fun isAvailable(context: Context) = keyguard(context).isDeviceSecure
 
-  /** Returns after a successful check, which also unlocks [cipher]. */
+  /** Returns after a successful check, with the now unlocked [cipher]. */
   suspend fun confirm(
     activity: Activity,
     reason: String,
     cipher: Cipher?,
     screenLock: AppContextActivityResultLauncher<String, Boolean>
-  ) = withContext(Dispatchers.Main) {
+  ): Cipher? = withContext(Dispatchers.Main) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       prompt(activity, reason, cipher)
-    } else if (!screenLock.launch(reason)) {
-      throw cancelledError()
+    } else {
+      if (!screenLock.launch(reason)) throw cancelledError()
+      cipher
     }
   }
 
   @RequiresApi(Build.VERSION_CODES.R)
-  private suspend fun prompt(activity: Activity, reason: String, cipher: Cipher?) =
+  private suspend fun prompt(activity: Activity, reason: String, cipher: Cipher?): Cipher? =
     suspendCancellableCoroutine { continuation ->
       val prompt = BiometricPrompt.Builder(activity)
         .setTitle(reason)
@@ -46,7 +47,7 @@ internal object Authenticator {
         .build()
       val callback = object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-          if (continuation.isActive) continuation.resume(Unit)
+          if (continuation.isActive) continuation.resume(result.cryptoObject?.cipher)
         }
 
         override fun onAuthenticationError(code: Int, message: CharSequence) {

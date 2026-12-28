@@ -27,8 +27,8 @@ import javax.crypto.spec.GCMParameterSpec
  * destroys the key, and the recovery code is needed.
  */
 internal class DeviceKey(private val file: File) {
-  /** [confirm] asks the person, and gets the cipher that their answer has to unlock, if any. */
-  suspend fun save(vaultKey: ByteArray, confirm: suspend (Cipher?) -> Unit) {
+  /** [confirm] asks the person, and returns the cipher it was given once their answer unlocked it. */
+  suspend fun save(vaultKey: ByteArray, confirm: suspend (Cipher?) -> Cipher?) {
     val key = createKey()
     val cipher = authorize(key, confirm) { it.init(Cipher.ENCRYPT_MODE, key) }
     val sealed = cipher.doFinal(vaultKey)
@@ -41,7 +41,7 @@ internal class DeviceKey(private val file: File) {
   }
 
   /** Throws [keyLostError] if only the recovery code can help. */
-  suspend fun load(confirm: suspend (Cipher?) -> Unit): ByteArray {
+  suspend fun load(confirm: suspend (Cipher?) -> Cipher?): ByteArray {
     val key = findKey()
     if (key == null || !file.isFile) throw keyLostError()
     val saved = file.readBytes()
@@ -60,18 +60,17 @@ internal class DeviceKey(private val file: File) {
 
   private suspend fun authorize(
     key: SecretKey,
-    confirm: suspend (Cipher?) -> Unit,
+    confirm: suspend (Cipher?) -> Cipher?,
     init: (Cipher) -> Unit
   ): Cipher {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     if (isTimed(key)) {
       confirm(null)
       init(cipher)
-    } else {
-      init(cipher)
-      confirm(cipher)
+      return cipher
     }
-    return cipher
+    init(cipher)
+    return confirm(cipher) ?: throw cancelledError()
   }
 
   private fun findKey(): SecretKey? = try {
