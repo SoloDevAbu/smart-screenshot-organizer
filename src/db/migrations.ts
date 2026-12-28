@@ -97,6 +97,12 @@ export const MIGRATIONS: readonly string[] = [
 
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
   `,
+  `
+  ALTER TABLE screenshots ADD COLUMN modified_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE screenshots ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1;
+  CREATE INDEX screenshots_unavailable ON screenshots (id) WHERE is_available = 0;
+  CREATE INDEX screenshots_only_in_cloud ON screenshots (id) WHERE status = 3;
+  `,
 ];
 
 export class DatabaseTooNewError extends Error {

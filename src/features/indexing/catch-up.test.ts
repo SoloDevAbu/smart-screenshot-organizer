@@ -1,12 +1,23 @@
 /** @jest-environment node */
-import { drainResults, processPending, scheduleBackgroundWork, type IndexResult } from '@engine';
+import {
+  drainResults,
+  hasQueuedWork,
+  ONLY_IN_CLOUD,
+  processPending,
+  scheduleBackgroundWork,
+  setQueue,
+  type IndexResult,
+  type QueueItem,
+} from '@engine';
 import { migrate } from '@/db/migrations';
-import { searchScreenshots } from '@/db/screenshots';
+import { getScreenshot, searchScreenshots } from '@/db/screenshots';
+import type { Database } from '@/db/types';
 import { openTestDatabase } from '@/test/node-database';
 
-import { catchUp, startIndexing } from './catch-up';
+import { catchUp, indexNewScreenshots, startIndexing } from './catch-up';
+import { useIndexProgress } from './progress';
 
-const finished = (id: number, text: string): IndexResult => ({
+const read = (id: number, text: string): IndexResult => ({
   id,
   text,
   hash: '0'.repeat(16),
@@ -15,52 +26,121 @@ const finished = (id: number, text: string): IndexResult => ({
   error: null,
 });
 
-it('stores earlier background results before and new ones after processing', async () => {
-  const { db, close } = await openTestDatabase();
+let db: Database;
+let close: () => void;
+/** Stands in for the queue on disk. */
+let queue: QueueItem[];
+let results: IndexResult[];
+let readImage: (item: QueueItem) => IndexResult;
+
+beforeEach(async () => {
+  ({ db, close } = await openTestDatabase());
   await migrate(db);
-  await db.write((tx) =>
-    tx.execAsync("INSERT INTO screenshots (id, uri, taken_at) VALUES (1, 'a', 1), (2, 'b', 2)"),
+  queue = [];
+  results = [];
+  readImage = (item) => read(item.id, `text of ${item.uri}`);
+  jest
+    .mocked(setQueue)
+    .mockReset()
+    .mockImplementation(async (items) => {
+      queue = [...items];
+    });
+  jest
+    .mocked(hasQueuedWork)
+    .mockReset()
+    .mockImplementation(async () => queue.length > 0);
+  jest
+    .mocked(processPending)
+    .mockReset()
+    .mockImplementation(async (limit) => {
+      const batch = queue.splice(0, limit);
+      results.push(...batch.map(readImage));
+      return batch.length;
+    });
+  jest
+    .mocked(drainResults)
+    .mockReset()
+    .mockImplementation(async (save) => {
+      const page = results;
+      await save(page);
+      results = [];
+      return page.length;
+    });
+});
+afterEach(() => close());
+
+const add = (count: number) =>
+  db.write((tx) =>
+    tx.execAsync(`
+      WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
+      INSERT INTO screenshots (id, uri, taken_at) SELECT i, 'shot' || i, i FROM n`),
   );
-  let waiting = [finished(1, 'from the background')];
-  jest.mocked(drainResults).mockImplementation(async (save) => {
-    const results = waiting;
-    waiting = [];
-    await save(results);
-    return results.length;
-  });
-  let left = 1;
-  jest.mocked(processPending).mockImplementation(async () => {
-    if (left === 0) return 0;
-    left -= 1;
-    waiting = [finished(2, 'from the foreground')];
-    return 1;
-  });
+const found = async (query: string) => (await searchScreenshots(db, query)).map((row) => row.id);
 
-  await Promise.all([catchUp(db), catchUp(db)]);
+it('reads everything that is left, newest first, even if the queue was lost', async () => {
+  await add(45);
+  await catchUp(db);
+  expect(jest.mocked(setQueue).mock.calls[0]?.[0][0]).toMatchObject({ id: 45, uri: 'shot45' });
+  expect((await found('text')).length).toBe(45);
+  expect(useIndexProgress.getState().remaining).toBe(0);
+});
 
-  expect(processPending).toHaveBeenCalledTimes(2);
-  expect((await searchScreenshots(db, 'from')).map((row) => row.id)).toEqual([2, 1]);
-  close();
+it('stores what the background worker finished before doing more', async () => {
+  await add(2);
+  results = [read(2, 'from the background')];
+  await catchUp(db);
+  expect(await found('background')).toEqual([2]);
+  expect(jest.mocked(setQueue).mock.calls).toEqual([[[{ id: 1, uri: 'shot1' }]]]);
+});
+
+it('does not refill the queue while the phone is too hot', async () => {
+  await add(3);
+  queue = [{ id: 1, uri: 'shot1' }];
+  jest.mocked(processPending).mockResolvedValue(0);
+  await catchUp(db);
+  expect(setQueue).not.toHaveBeenCalled();
+});
+
+it('puts new screenshots before older ones that still wait', async () => {
+  await add(3);
+  queue = [{ id: 1, uri: 'shot1' }];
+  await indexNewScreenshots(db);
+  expect(jest.mocked(setQueue).mock.calls[0]?.[0].map((item) => item.id)).toEqual([3, 2, 1]);
+});
+
+it('stops after an image that cannot be read', async () => {
+  await add(1);
+  readImage = (item) => ({ id: item.id, error: 'Not a readable image' });
+  await catchUp(db);
+  expect(await getScreenshot(db, 1)).toMatchObject({ status: 2 });
+  await startIndexing(db);
+  expect(setQueue).toHaveBeenCalledTimes(1);
+});
+
+it('tries images that were only in iCloud again after a restart', async () => {
+  await add(1);
+  readImage = (item) => ({ id: item.id, error: ONLY_IN_CLOUD });
+  await catchUp(db);
+  expect(await getScreenshot(db, 1)).toMatchObject({ status: 3 });
+  readImage = (item) => read(item.id, 'back again');
+  await startIndexing(db);
+  expect(await found('back')).toEqual([1]);
 });
 
 it('still indexes now when background work cannot be scheduled', async () => {
-  const { db, close } = await openTestDatabase();
+  await add(1);
   jest.mocked(scheduleBackgroundWork).mockRejectedValueOnce(new Error('not permitted'));
-  jest.mocked(processPending).mockReset().mockResolvedValue(0);
   await startIndexing(db);
-  expect(processPending).toHaveBeenCalled();
-  close();
+  expect(await found('text')).toEqual([1]);
 });
 
-it('stores what the background worker finished while the app waited for its turn', async () => {
-  const { db, close } = await openTestDatabase();
-  jest.mocked(drainResults).mockReset().mockResolvedValue(0);
-  jest.mocked(processPending).mockReset().mockResolvedValue(0);
-  await catchUp(db);
-  expect(drainResults).toHaveBeenCalledTimes(2);
-
-  jest.mocked(processPending).mockRejectedValue(new Error('recognizer not ready'));
+it('stores finished work even when reading fails', async () => {
+  await add(2);
+  queue = [{ id: 1, uri: 'shot1' }];
+  jest.mocked(processPending).mockImplementation(async () => {
+    results = [read(2, 'from the background')];
+    throw new Error('recognizer not ready');
+  });
   await expect(catchUp(db)).rejects.toThrow('recognizer not ready');
-  expect(drainResults).toHaveBeenCalledTimes(4);
-  close();
+  expect(await found('background')).toEqual([2]);
 });

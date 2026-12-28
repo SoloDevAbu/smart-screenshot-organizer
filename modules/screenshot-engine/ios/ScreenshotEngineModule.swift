@@ -16,8 +16,25 @@ public class ScreenshotEngineModule: Module {
       ]
     }.runOnQueue(QueueRunner.dispatchQueue)
 
-    AsyncFunction("enqueue") { (items: [QueueItem]) in
-      try WorkQueue.shared().enqueue(items.map { ($0.id, $0.uri) })
+    AsyncFunction("getLibraryState") { () -> String? in
+      try PhotoLibrary.state()
+    }
+
+    AsyncFunction("listScreenshots") { () -> String in
+      try PhotoLibrary.list()
+    }
+
+    AsyncFunction("findExisting") { (assetIds: [String]) -> [String] in
+      try PhotoLibrary.existing(assetIds)
+    }
+
+    // On this queue no image is in progress.
+    AsyncFunction("setQueue") { (items: [QueueItem]) in
+      try WorkQueue.shared().replace(items.map { ($0.id, $0.uri) })
+    }.runOnQueue(QueueRunner.dispatchQueue)
+
+    AsyncFunction("hasQueuedWork") { () -> Bool in
+      try WorkQueue.shared().hasWork()
     }
 
     AsyncFunction("processPending") { (limit: Int) -> Int in
@@ -47,6 +64,14 @@ public class ScreenshotEngineModule: Module {
 
     AsyncFunction("getMemoryUsage") { () -> Double in
       memoryFootprint()
+    }
+
+    View(ScreenshotImageView.self) {
+      Events("onFail")
+      Prop("uri") { (view: ScreenshotImageView, uri: String) in view.uri = uri }
+      Prop("version") { (view: ScreenshotImageView, version: Double) in view.version = version }
+      Prop("maxPixels") { (view: ScreenshotImageView, pixels: Double) in view.maxPixels = pixels }
+      OnViewDidUpdateProps { (view: ScreenshotImageView) in view.update() }
     }
   }
 }

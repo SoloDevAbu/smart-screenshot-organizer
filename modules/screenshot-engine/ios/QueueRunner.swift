@@ -9,7 +9,14 @@ enum QueueRunner {
     let queue = try WorkQueue.shared()
     var finished = 0
     while finished < limit, !isTooHot, let claim = try queue.claim() {
-      let result = try result(for: claim)
+      let result: [String: Any]
+      do {
+        result = try self.result(for: claim)
+      } catch let error as PhotoLibrary.NoAccess {
+        // All photo access was withdrawn. Keep the queue for when it is granted again.
+        try? queue.release(claim)
+        throw error
+      }
       do {
         let line = try JSONSerialization.data(withJSONObject: result)
         try queue.complete(claim, resultLine: String(decoding: line, as: UTF8.self))
@@ -33,7 +40,8 @@ enum QueueRunner {
       let image = try ImageProcessor.process(uri: claim.uri)
       return [
         "id": claim.id, "text": image.text, "hash": image.hash,
-        "width": image.width, "height": image.height, "error": NSNull(),
+        "width": image.width, "height": image.height, "byteSize": image.byteSize,
+        "error": NSNull(),
       ]
     } catch let error as ImageError {
       return ["id": claim.id, "error": error.localizedDescription]

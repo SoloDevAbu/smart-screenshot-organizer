@@ -2,13 +2,14 @@ import type { Database, Writer } from './types';
 
 /**
  * Connection settings, tuned for low memory: a 2 MB page cache, and a write-ahead log that is cut
- * back to 1 MB. `secure_delete` overwrites removed text so it cannot be recovered from the file.
+ * back to 1 MB. Short-lived tables stay in memory. `secure_delete` overwrites removed text so it cannot be recovered from the file.
  */
 const PRAGMAS = `
   PRAGMA journal_mode = WAL;
   PRAGMA synchronous = NORMAL;
   PRAGMA foreign_keys = ON;
   PRAGMA secure_delete = ON;
+  PRAGMA temp_store = MEMORY;
   PRAGMA cache_size = -2048;
   PRAGMA journal_size_limit = 1048576;
 `;

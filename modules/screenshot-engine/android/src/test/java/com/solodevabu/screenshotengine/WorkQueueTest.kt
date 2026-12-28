@@ -2,8 +2,9 @@ package com.solodevabu.screenshotengine
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -27,7 +28,7 @@ class WorkQueueTest {
 
   @Test
   fun `hands out work in order and cleans up`() {
-    queue.enqueue(listOf(1L to "file:///a b.png", 2L to "content://media/é"))
+    queue.replace(listOf(1L to "file:///a b.png", 2L to "content://media/é"))
     val first = queue.claim()!!
     assertEquals(1L to "file:///a b.png", first.id to first.uri)
     queue.complete(first, "one")
@@ -44,7 +45,7 @@ class WorkQueueTest {
 
   @Test
   fun `resumes at the unfinished image and counts crashes`() {
-    queue.enqueue(listOf(1L to "file:///a", 2L to "file:///b"))
+    queue.replace(listOf(1L to "file:///a", 2L to "file:///b"))
     queue.complete(queue.claim()!!, "one")
     assertEquals(1, queue.claim()!!.attempt)
     val again = restart().claim()!!
@@ -55,7 +56,7 @@ class WorkQueueTest {
 
   @Test
   fun `pages results and ignores a repeated acknowledgement`() {
-    queue.enqueue((1L..3L).map { it to "file:///$it" })
+    queue.replace((1L..3L).map { it to "file:///$it" })
     repeat(3) { queue.complete(queue.claim()!!, "r$it") }
     val first = queue.readResults(2)
     assertEquals(listOf("r0", "r1"), first.lines)
@@ -66,24 +67,35 @@ class WorkQueueTest {
 
   @Test
   fun `drops a half-written line`() {
-    queue.enqueue(listOf(1L to "file:///a"))
-    File(dir, "pending").appendText("2\tfile:///hal")
-    queue.enqueue(listOf(3L to "file:///c"))
+    queue.replace(listOf(1L to "file:///a", 2L to "file:///b"))
     queue.complete(queue.claim()!!, "one")
-    assertEquals(3L, queue.claim()!!.id)
+    File(dir, "results").appendText("tw")
+    queue.complete(queue.claim()!!, "two")
+    assertEquals(listOf("one", "two"), queue.readResults(10).lines)
   }
 
   @Test
-  fun `keeps work added while an image is in progress`() {
-    queue.enqueue(listOf(1L to "file:///a"))
-    val claim = queue.claim()!!
-    queue.enqueue(listOf(2L to "file:///b"))
-    queue.complete(claim, "one")
-    assertNotNull(queue.claim())
+  fun `new work replaces the rest and keeps the results`() {
+    queue.replace((1L..3L).map { it to "file:///$it" })
+    queue.complete(queue.claim()!!, "one")
+    queue.replace(listOf(9L to "file:///9", 2L to "file:///2"))
+    assertEquals(9L to 1, queue.claim()!!.let { it.id to it.attempt })
+    assertEquals(listOf("one"), queue.readResults(10).lines)
+  }
+
+  @Test
+  fun `knows whether work is left`() {
+    assertFalse(queue.hasWork())
+    queue.replace(listOf(1L to "file:///a"))
+    assertTrue(queue.hasWork())
+    queue.complete(queue.claim()!!, "one")
+    assertFalse(queue.hasWork())
+    queue.replace(emptyList())
+    assertFalse(queue.hasWork())
   }
 
   @Test(expected = IllegalArgumentException::class)
   fun `rejects an address that would break the file format`() {
-    queue.enqueue(listOf(1L to "file:///a\n2\tfile:///b"))
+    queue.replace(listOf(1L to "file:///a\n2\tfile:///b"))
   }
 }

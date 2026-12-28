@@ -24,6 +24,11 @@ object QueueRunner {
 
   fun queue(context: Context) = WorkQueue(File(context.filesDir, "screenshot-engine"))
 
+  /** Waits until no image is in progress. */
+  suspend fun replace(context: Context, items: List<Pair<Long, String>>) = running.withLock {
+    withContext(Dispatchers.IO) { queue(context).replace(items) }
+  }
+
   /** Stops between images when cancelled, never in the middle of one. */
   suspend fun run(context: Context, limit: Int): Int = running.withLock {
     withContext(Dispatchers.Default) {

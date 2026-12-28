@@ -58,14 +58,21 @@ final class WorkQueue {
     WorkQueue(directory: try localOnlyDirectory("screenshot-engine"))
   }
 
-  func enqueue(_ items: [(id: Int, uri: String)]) throws {
-    if items.isEmpty { return }
+  /// Replaces the waiting work. Call it only while no image is claimed. A crash in between leaves the
+  /// old work, which then starts from the beginning.
+  func replace(_ items: [(id: Int, uri: String)]) throws {
     if items.contains(where: { $0.uri.contains("\n") || $0.uri.contains("\t") }) {
       throw InvalidAddress()
     }
+    let lines = items.map { "\($0.id)\t\($0.uri)\n" }.joined()
     try locked {
-      try append(items.map { "\($0.id)\t\($0.uri)\n" }.joined(), to: pending)
+      try remove(pendingCursor)
+      try Data(lines.utf8).write(to: pending, options: .atomic)
     }
+  }
+
+  func hasWork() -> Bool {
+    locked { readCursor(pendingCursor).offset < size(of: pending) }
   }
 
   /// The next image, or nil when the queue is empty. `attempt` grows when earlier tries crashed.

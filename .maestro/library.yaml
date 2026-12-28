@@ -1,0 +1,47 @@
+appId: com.solodevabu.screenshotorganizer
+name: Photo access brings in the screenshots and their text
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- extendedWaitUntil:
+    visible: Bring in your screenshots
+    timeout: 60000
+- takeScreenshot: library-question
+- tapOn: { id: ask-for-access }
+- tapOn: Allow all|Allow Full Access
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 30000
+- assertVisible: December 2026
+- assertVisible: November 2026
+- takeScreenshot: library-grid
+- tapOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: { id: screenshot-preview }
+    timeout: 20000
+- takeScreenshot: library-detail
+- scrollUntilVisible:
+    element: { id: copy-text }
+    timeout: 60000
+- assertVisible: (?s).*Corner Bookshop.*
+- tapOn: { id: copy-text }
+- assertVisible: Copied
+- takeScreenshot: library-text
+- scrollUntilVisible:
+    element: { id: screenshot-preview }
+    direction: UP
+    visibilityPercentage: 60
+- tapOn: { id: screenshot-preview }
+- assertVisible: { id: close-viewer }
+- doubleTapOn: { point: '50%,30%' }
+- takeScreenshot: library-viewer
+- tapOn: { id: close-viewer }
+- runFlow:
+    when: { platform: Android }
+    commands: [back]
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: Back
+- assertVisible: { id: screenshot-tile }

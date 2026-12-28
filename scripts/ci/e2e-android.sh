@@ -40,6 +40,9 @@ for scale in window_animation_scale transition_animation_scale animator_duration
   adb shell settings put global $scale 0
 done
 adb install "$1"
+adb shell mkdir -p /sdcard/Pictures/Screenshots
+adb push .maestro/media/. /sdcard/Pictures/Screenshots/
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 adb logcat -c
 
 maestro test --no-ansi --test-output-dir "$RESULTS/maestro" --debug-output "$RESULTS/maestro" .maestro

@@ -21,11 +21,20 @@ class WorkQueue(private val dir: File) {
   private val results = File(dir, "results")
   private val resultsCursor = File(dir, "results.cursor")
 
-  fun enqueue(items: List<Pair<Long, String>>) = synchronized(LOCK) {
-    if (items.isEmpty()) return@synchronized
+  /**
+   * Replaces the waiting work. Call it only while no image is claimed. A crash in between leaves the
+   * old work, which then starts from the beginning.
+   */
+  fun replace(items: List<Pair<Long, String>>) = synchronized(LOCK) {
     require(items.none { (_, uri) -> uri.any { it == '\n' || it == '\t' } }) { "Invalid image address" }
-    append(pending, items.joinToString("") { (id, uri) -> "$id\t$uri\n" })
+    dir.mkdirs()
+    val next = File(dir, "pending.tmp")
+    next.bufferedWriter().use { out -> for ((id, uri) in items) out.write("$id\t$uri\n") }
+    pendingCursor.delete()
+    check(next.renameTo(pending)) { "Could not save the queue" }
   }
+
+  fun hasWork(): Boolean = synchronized(LOCK) { readCursor(pendingCursor).offset < pending.length() }
 
   /** The next image, or null when the queue is empty. `attempt` grows when earlier tries crashed. */
   fun claim(): Claim? = synchronized(LOCK) {
