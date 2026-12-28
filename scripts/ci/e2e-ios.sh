@@ -6,6 +6,8 @@ app=$PWD/$1
 step() { echo "$(date -u +%T) $*"; }
 # macOS has no `timeout` command.
 limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
+# Only for preparing the simulator, which can hang on a busy Mac. Tests get no second try.
+twice() { "$@" || { step "Trying again: $*"; sleep 15; "$@"; }; }
 
 device=$(xcrun simctl list devices available --json |
   jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test("^iPhone"))}] | sort_by(.os) | last | .d.udid')
@@ -15,15 +17,20 @@ install_maestro
 # Usually 2 minutes, but busy Macs have needed 9.
 limit 720 xcrun simctl bootstatus "$device" -b
 step "Installing the app"
-limit 120 xcrun simctl install "$device" "$app"
+twice limit 120 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
-limit 120 xcrun simctl addmedia "$device" .maestro/media/*.png
+twice limit 120 xcrun simctl addmedia "$device" .maestro/media/*.png
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 step "Running the flows"
-limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-  --debug-output "$RESULTS/maestro" .maestro || {
+run_flows() {
+  limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+    --debug-output "$RESULTS/maestro" .maestro 2>&1 | tee "$RESULTS/flows.txt"
+}
+# Without its driver Maestro has not run any flow yet.
+run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
+  step "The test driver did not start. Trying again" && run_flows; } || {
   step "Failed"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images

@@ -1,6 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Photo access brings in the screenshots and their text
 ---
+- stopApp
 - launchApp:
     clearState: true
     permissions: { all: unset }
