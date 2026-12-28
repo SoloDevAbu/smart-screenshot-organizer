@@ -10,8 +10,10 @@ import {
   type QueueItem,
 } from '@engine';
 import { migrate } from '@/db/migrations';
-import { getScreenshot, searchScreenshots } from '@/db/screenshots';
+import { getScreenshot } from '@/db/screenshots';
 import type { Database } from '@/db/types';
+import { getScreenshotFacts } from '@/features/organize/organize';
+import { EMPTY_REQUEST, search } from '@/features/search/search';
 import { openTestDatabase } from '@/test/node-database';
 
 import { catchUp, indexNewScreenshots, startIndexing } from './catch-up';
@@ -76,7 +78,8 @@ const add = (count: number) =>
       WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
       INSERT INTO screenshots (id, uri, taken_at) SELECT i, 'shot' || i, i FROM n`),
   );
-const found = async (query: string) => (await searchScreenshots(db, query)).map((row) => row.id);
+const found = async (text: string) =>
+  (await search(db, { ...EMPTY_REQUEST, text }, { limit: 100 })).items.map((row) => row.id);
 
 it('reads everything that is left, newest first, even if the queue was lost', async () => {
   await add(45);
@@ -88,9 +91,10 @@ it('reads everything that is left, newest first, even if the queue was lost', as
 
 it('stores what the background worker finished before doing more', async () => {
   await add(2);
-  results = [read(2, 'from the background')];
+  results = [read(2, 'Boarding pass from the background')];
   await catchUp(db);
   expect(await found('background')).toEqual([2]);
+  expect((await getScreenshotFacts(db, 2))?.category).toBe('travel');
   expect(jest.mocked(setQueue).mock.calls).toEqual([[[{ id: 1, stamp: '0@', uri: 'shot1' }]]]);
 });
 

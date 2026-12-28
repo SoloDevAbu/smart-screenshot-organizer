@@ -7,6 +7,7 @@ import {
 } from '@engine';
 import { listPending, saveIndexResults } from '@/db/screenshots';
 import type { Database } from '@/db/types';
+import { organizePending } from '@/features/organize/organize';
 import { coalesce } from '@/lib/coalesce';
 
 import { publishProgress } from './progress';
@@ -17,6 +18,7 @@ const BATCH = 20;
 /** One at a time: two at once would both remove the same page of results. */
 const save = coalesce(async (db: Database): Promise<void> => {
   const saved = await drainResults((results) => saveIndexResults(db, results));
+  await organizePending(db);
   if (saved > 0) await publishProgress(db);
 });
 

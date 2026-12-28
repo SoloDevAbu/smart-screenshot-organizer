@@ -55,6 +55,7 @@ export function ScreenshotGrid({ items, header, empty, groupByMonth = false, ...
   return (
     <FlashList
       testID="screenshot-grid"
+      keyboardShouldPersistTaps="handled"
       key={columns}
       data={rows}
       extraData={tileHeight}

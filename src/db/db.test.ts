@@ -2,9 +2,10 @@
 import { openTestDatabase } from '@/test/node-database';
 
 import { DatabaseTooNewError, migrate, MIGRATIONS } from './migrations';
-import { countScreenshots, listPending, saveIndexResults, searchScreenshots } from './screenshots';
+import { countScreenshots, listPending, saveIndexResults } from './screenshots';
 import { toFtsQuery } from './search-query';
 import type { Database } from './types';
+import { EMPTY_REQUEST, search } from '@/features/search/search';
 
 let db: Database;
 let close: () => void;
@@ -116,7 +117,8 @@ describe('search', () => {
     ]);
   });
 
-  const ids = async (query: string) => (await searchScreenshots(db, query)).map((row) => row.id);
+  const ids = async (query: string) =>
+    (await search(db, { ...EMPTY_REQUEST, text: query })).items.map((row) => row.id);
 
   it('matches unfinished words, any case and missing accents', async () => {
     expect(await ids('PAY book')).toEqual([1]);

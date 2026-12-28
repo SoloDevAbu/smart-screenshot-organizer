@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeImage } from '@engine';
 import { Body, Card } from '@/components/ui';
-import type { ScreenshotRow } from '@/db/types';
+import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
+import { ScreenshotDetails } from '@/features/organize/screenshot-details';
 import { formatBytes, formatDateTime, formatDay } from '@/lib/format';
 
 import { ScreenshotText } from './screenshot-text';
@@ -75,6 +76,9 @@ export function DetailScreen() {
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         >
           <Preview key={row.uri} row={row} />
+          {row.status === ScreenshotStatus.Indexed ? (
+            <ScreenshotDetails key={row.modified_at} id={row.id} />
+          ) : null}
           {/* Other features add their action buttons and cards here. */}
           <ScreenshotText row={row} />
           <Details row={row} />

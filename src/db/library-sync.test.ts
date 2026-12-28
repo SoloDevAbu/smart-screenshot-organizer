@@ -5,8 +5,9 @@ import { openTestDatabase } from '@/test/node-database';
 
 import { syncLibrary, type Listing } from './library-sync';
 import { migrate } from './migrations';
-import { countScreenshots, getScreenshot, listScreenshots, searchScreenshots } from './screenshots';
+import { countScreenshots, getScreenshot, listScreenshots } from './screenshots';
 import type { Database } from './types';
+import { EMPTY_REQUEST, search } from '@/features/search/search';
 
 let db: Database;
 let close: () => void;
@@ -82,7 +83,7 @@ it('hides what is no longer shared and brings it back unharmed', async () => {
   await sql("UPDATE screenshots SET text = 'ticket', is_favorite = 1, status = 2 WHERE id = 1");
   await sync([photo(2)], { isEverythingShared: false });
   expect(await uris()).toEqual(['content://2']);
-  expect(await searchScreenshots(db, 'ticket')).toEqual([]);
+  expect((await search(db, { ...EMPTY_REQUEST, text: 'ticket' })).items).toEqual([]);
   expect(await countScreenshots(db)).toBe(1);
 
   expect(await sync([photo(1), photo(2)])).toEqual({ hasChanged: true, needsIndexing: true });

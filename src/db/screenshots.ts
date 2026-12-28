@@ -1,12 +1,11 @@
 import { ONLY_IN_CLOUD, type IndexResult, type QueueItem } from '@engine';
 
-import { toFtsQuery } from './search-query';
 import { ScreenshotStatus, type Database, type Reader, type ScreenshotRow } from './types';
 
 /** Columns lists need. Leaves out `text`, which can be long, so scrolling stays light. */
 export type ScreenshotListItem = Omit<ScreenshotRow, 'text' | 'phash' | 'is_available'>;
 
-const LIST_COLUMNS = `s.id, s.asset_id, s.uri, s.taken_at, s.modified_at, s.width, s.height, s.byte_size,
+export const LIST_COLUMNS = `s.id, s.asset_id, s.uri, s.taken_at, s.modified_at, s.width, s.height, s.byte_size,
   s.category, s.is_favorite, s.status`;
 
 /** Which version of which image a row stands for now. Changes when it has to be read again. */
@@ -85,20 +84,5 @@ export async function getScreenshot(db: Reader, id: number): Promise<ScreenshotR
   return db.getFirstAsync<ScreenshotRow>(
     `SELECT ${LIST_COLUMNS}, s.text, s.phash, s.is_available FROM screenshots s WHERE s.id = ?`,
     [id],
-  );
-}
-
-/** Best matches first; equally good matches are ordered newest first. */
-export async function searchScreenshots(
-  db: Database,
-  input: string,
-  limit = 60,
-): Promise<ScreenshotListItem[]> {
-  const query = toFtsQuery(input);
-  if (query === null) return [];
-  return db.getAllAsync<ScreenshotListItem>(
-    `SELECT ${LIST_COLUMNS} FROM screenshots_fts f JOIN screenshots s ON s.id = f.rowid
-     WHERE screenshots_fts MATCH ? AND s.is_available = 1 ORDER BY f.rank, s.taken_at DESC LIMIT ?`,
-    [query, limit],
   );
 }
