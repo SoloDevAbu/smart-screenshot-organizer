@@ -16,8 +16,11 @@ const buildScript = {
   reasons: ['build script'],
 };
 
+// Android compiles bundled images into its resources, so a new image needs a new build there.
+const images = { type: 'dir', filePath: 'assets/images', reasons: ['bundled images'] };
+
 createProjectHashAsync(root, {
   platforms: [platform],
-  extraSources: [buildScript],
+  extraSources: platform === 'android' ? [buildScript, images] : [buildScript],
   silent: true,
 }).then((hash) => process.stdout.write(hash));
