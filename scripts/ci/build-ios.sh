@@ -8,7 +8,7 @@ npx expo prebuild --platform ios --no-install --clean
 (cd ios && pod install)
 xcodebuild -workspace ios/ScreenshotOrganizer.xcworkspace -scheme ScreenshotOrganizer \
   -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath build/derived ARCHS=arm64 ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO \
+  -derivedDataPath build/derived ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO \
   CODE_SIGNING_ALLOWED=NO -quiet build
 mkdir -p build/ios
 rm -rf build/ios/app.app

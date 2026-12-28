@@ -217,7 +217,8 @@ jobs:
     name: iPhone
     needs: checks
     if: github.event_name != 'pull_request' || needs.checks.outputs.ios_changed == 'true'
-    runs-on: macos-26
+    # Apple-chip Macs are so scarce on GitHub that jobs are cancelled while they wait for one.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -231,7 +232,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/ios
-          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+          key: ios-app-${{ runner.arch }}-${{ steps.fingerprint.outputs.hash }}
       - if: steps.app.outputs.cache-hit == 'true'
         run: scripts/ci/repack.sh ios
       - if: steps.app.outputs.cache-hit != 'true'
@@ -240,7 +241,7 @@ jobs:
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/ios
-          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+          key: ios-app-${{ runner.arch }}-${{ steps.fingerprint.outputs.hash }}
       - name: Run the app on a simulator
         timeout-minutes: 20
         run: scripts/ci/e2e-ios.sh build/app.app
