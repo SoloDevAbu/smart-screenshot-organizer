@@ -37,6 +37,7 @@ class ScreenshotImageView(context: Context, appContext: AppContext) : ExpoView(c
   /** 0 shows a thumbnail. */
   var maxPixels = 0L
 
+  private val onShow by EventDispatcher<Map<String, Any>>()
   private val onFail by EventDispatcher<Map<String, Any>>()
   private val scope = MainScope()
   private var job: Job? = null
@@ -91,6 +92,7 @@ class ScreenshotImageView(context: Context, appContext: AppContext) : ExpoView(c
   private fun show(image: Bitmap?) {
     bitmap = image
     invalidate()
+    if (image != null && maxPixels > 0) onShow(emptyMap())
   }
 
   override fun onDraw(canvas: Canvas) {

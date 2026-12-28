@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -29,6 +29,7 @@ interface Props {
 /** One image that fills the screen. Pinch or double tap to zoom, drag to move. */
 export function ZoomableImage({ uri, version, image, label, onFail }: Props) {
   const [view, setView] = useState<Size>({ width: 0, height: 0 });
+  const [isShown, setIsShown] = useState(false);
   const scale = useSharedValue(1);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -82,17 +83,20 @@ export function ZoomableImage({ uri, version, image, label, onFail }: Props) {
     <GestureHandlerRootView style={styles.fill}>
       <GestureDetector gesture={gesture}>
         <View
+          testID={isShown ? 'viewer-image' : 'viewer-loading'}
           style={styles.fill}
           accessible
           accessibilityRole="image"
-          accessibilityLabel={label}
+          accessibilityLabel={isShown ? label : 'Loading screenshot'}
           onLayout={({ nativeEvent: { layout } }) => resize(layout.width, layout.height)}
         >
+          {isShown ? null : <ActivityIndicator color="white" style={StyleSheet.absoluteFill} />}
           <Animated.View style={[styles.fill, style]}>
             <NativeImage
               uri={uri}
               version={version}
               maxPixels={MAX_PIXELS}
+              onShow={() => setIsShown(true)}
               onFail={onFail}
               style={styles.fill}
             />

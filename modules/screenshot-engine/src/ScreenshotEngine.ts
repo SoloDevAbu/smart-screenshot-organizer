@@ -131,6 +131,8 @@ export interface NativeImageProps extends ViewProps {
   version?: number;
   /** 0 shows the system's small thumbnail, cropped to fill. Otherwise the whole image. */
   maxPixels?: number;
+  /** Only for whole images. Can take long for one that is only in iCloud. */
+  onShow?: () => void;
   onFail?: () => void;
 }
 

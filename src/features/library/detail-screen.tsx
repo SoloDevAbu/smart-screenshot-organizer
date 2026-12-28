@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeImage } from '@engine';
@@ -17,6 +17,7 @@ const PREVIEW_PIXELS = 2_600_000;
 function Preview({ row }: { row: ScreenshotRow }) {
   const router = useRouter();
   const window = useWindowDimensions();
+  const [isShown, setIsShown] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   if (hasFailed) return <Body>This image cannot be shown right now.</Body>;
 
@@ -26,14 +27,16 @@ function Preview({ row }: { row: ScreenshotRow }) {
     <Pressable
       testID="screenshot-preview"
       accessibilityRole="imagebutton"
-      accessibilityLabel="Screenshot. Opens in full screen"
+      accessibilityLabel={isShown ? 'Screenshot. Opens in full screen' : 'Loading screenshot'}
       onPress={() => router.push({ pathname: '/viewer/[id]', params: { id: row.id } })}
       style={{ height }}
     >
+      {isShown ? null : <ActivityIndicator className="absolute inset-0" />}
       <NativeImage
         uri={row.uri}
         version={row.modified_at}
         maxPixels={PREVIEW_PIXELS}
+        onShow={() => setIsShown(true)}
         onFail={() => setHasFailed(true)}
         style={{ flex: 1 }}
       />

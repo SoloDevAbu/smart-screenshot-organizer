@@ -17,6 +17,7 @@ final class ScreenshotImageView: ExpoView {
   var version = 0.0
   /// 0 shows a thumbnail.
   var maxPixels = 0.0
+  let onShow = EventDispatcher()
   let onFail = EventDispatcher()
 
   private let imageView = UIImageView()
@@ -43,6 +44,7 @@ final class ScreenshotImageView: ExpoView {
       if let image {
         self.imageView.image = image
         self.placeImage()
+        if self.maxPixels > 0 { self.onShow([:]) }
       } else if self.imageView.image == nil {
         self.onFail([:])
       }
@@ -111,14 +113,16 @@ private final class ImageLoader {
   func start(uri: String, maxPixels: Double, thumbnail: CGSize) {
     Self.queue.async { [self] in
       if isStopped { return }
-      if uri.hasPrefix(PhotoLibrary.scheme) {
-        guard let asset = PhotoLibrary.asset(uri: uri) else { return answer(nil) }
-        request(asset, maxPixels: maxPixels, thumbnail: thumbnail)
-      } else {
+      let isPhoto = uri.hasPrefix(PhotoLibrary.scheme)
+      // Reading the file is quicker than a request, which has to wait for the photo service.
+      if maxPixels > 0 || !isPhoto {
         let pixels = maxPixels > 0 ? maxPixels : 2 * thumbnail.width * thumbnail.height
         let image = try? ImageProcessor.decode(uri: uri, maxPixels: pixels, maxTallPixels: pixels)
-        answer(image.map { UIImage(cgImage: $0.image) })
+        if let image { return answer(UIImage(cgImage: image.image)) }
       }
+      // Thumbnails, and whole images that are only in iCloud.
+      guard isPhoto, let asset = PhotoLibrary.asset(uri: uri) else { return answer(nil) }
+      request(asset, maxPixels: maxPixels, thumbnail: thumbnail)
     }
   }
 

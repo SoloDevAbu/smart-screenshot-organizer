@@ -20,6 +20,10 @@ name: Photo access brings in the screenshots and their text
 - extendedWaitUntil:
     visible: { id: screenshot-preview }
     timeout: 20000
+# Reading the text of the other screenshots keeps a simulator busy.
+- extendedWaitUntil:
+    visible: Screenshot. Opens in full screen
+    timeout: 120000
 - takeScreenshot: library-detail
 - scrollUntilVisible:
     element: { id: copy-text }
@@ -37,6 +41,9 @@ name: Photo access brings in the screenshots and their text
     visibilityPercentage: 60
 - tapOn: { id: screenshot-preview }
 - assertVisible: { id: close-viewer }
+- extendedWaitUntil:
+    visible: { id: viewer-image }
+    timeout: 120000
 - doubleTapOn: { point: '50%,30%' }
 - takeScreenshot: library-viewer
 - tapOn: { id: close-viewer }
@@ -48,3 +55,4 @@ name: Photo access brings in the screenshots and their text
     commands:
       - tapOn: Back
 - assertVisible: { id: screenshot-tile }
+- takeScreenshot: library-end

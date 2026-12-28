@@ -98,7 +98,7 @@ class ScreenshotEngineModule : Module() {
     }
 
     View(ScreenshotImageView::class) {
-      Events("onFail")
+      Events("onShow", "onFail")
       Prop("uri") { view: ScreenshotImageView, uri: String -> view.uri = uri }
       Prop("version") { view: ScreenshotImageView, version: Double -> view.version = version }
       Prop("maxPixels") { view: ScreenshotImageView, pixels: Double -> view.maxPixels = pixels.toLong() }
