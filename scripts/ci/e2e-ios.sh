@@ -10,7 +10,10 @@ xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl install "$device" "$app"
 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
   --debug-output "$RESULTS/maestro" .maestro || {
+  log_images
   xcrun simctl spawn "$device" log show --last 5m --predicate 'process == "ScreenshotOrganizer"' > "$RESULTS/log.txt" || true
+  tail -60 "$RESULTS/log.txt"
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null || true
   exit 1
 }
+log_images

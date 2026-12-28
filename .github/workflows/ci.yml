@@ -27,8 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      android_changed: ${{ steps.android_app.outputs.cache-hit != 'true' }}
-      ios_changed: ${{ steps.ios_app.outputs.cache-hit != 'true' }}
+      android_hash: ${{ steps.fingerprint.outputs.android }}
+      kotlin_changed: ${{ steps.kotlin_passed.outputs.cache-hit != 'true' }}
+      ios_changed: ${{ steps.ios_passed.outputs.cache-hit != 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -40,17 +41,17 @@ jobs:
           echo "android=$(node scripts/ci/fingerprint.js android)" >> "$GITHUB_OUTPUT"
           echo "ios=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
       # Pull requests skip slow native jobs when the same native code has already passed them.
-      - id: android_app
+      - id: kotlin_passed
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: build/android
-          key: android-app-${{ steps.fingerprint.outputs.android }}
+          path: build/passed/kotlin-passed
+          key: kotlin-passed-${{ steps.fingerprint.outputs.android }}
           lookup-only: true
-      - id: ios_app
+      - id: ios_passed
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: build/ios
-          key: ios-app-${{ steps.fingerprint.outputs.ios }}
+          path: build/passed/ios-passed
+          key: ios-passed-${{ steps.fingerprint.outputs.ios }}
           lookup-only: true
       - name: Run all checks side by side
         run: scripts/ci/parallel.sh "npm run typecheck" "npm run lint" "npm run format:check" "npm test -- --ci"
@@ -101,7 +102,7 @@ jobs:
   codeql-kotlin:
     name: Code scanning (Kotlin)
     needs: checks
-    if: github.event_name != 'pull_request' || needs.checks.outputs.android_changed == 'true'
+    if: github.event_name != 'pull_request' || needs.checks.outputs.kotlin_changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -130,6 +131,12 @@ jobs:
           build-mode: manual
       - run: scripts/ci/compile-kotlin.sh modules
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      # Pull requests skip this job when they find this marker, so only success may write it.
+      - run: mkdir -p build/passed && touch build/passed/kotlin-passed
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/kotlin-passed
+          key: kotlin-passed-${{ needs.checks.outputs.android_hash }}
 
   android:
     name: Android
@@ -166,15 +173,15 @@ jobs:
           restore-keys: gradle-
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ci/build-android.sh
-      - name: Check that the app has no internet permission
-        run: scripts/ci/check-permissions.sh build/app.apk
-      - name: Run the app offline on an emulator
-        run: scripts/ci/e2e-android.sh build/app.apk
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/android
           key: android-app-${{ steps.fingerprint.outputs.hash }}
+      - name: Check that the app has no internet permission
+        run: scripts/ci/check-permissions.sh build/app.apk
+      - name: Run the app offline on an emulator
+        run: scripts/ci/e2e-android.sh build/app.apk
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -206,14 +213,19 @@ jobs:
         run: scripts/ci/repack.sh ios
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ci/build-ios.sh
-      - name: Run the app on a simulator
-        run: scripts/ci/e2e-ios.sh build/app.app
-      # Only a tested app is saved, because pull requests skip this job when they find it.
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: build/ios
           key: ios-app-${{ steps.fingerprint.outputs.hash }}
+      - name: Run the app on a simulator
+        run: scripts/ci/e2e-ios.sh build/app.app
+      # Pull requests skip this job when they find this marker, so only success may write it.
+      - run: mkdir -p build/passed && touch build/passed/ios-passed
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/ios-passed
+          key: ios-passed-${{ steps.fingerprint.outputs.hash }}
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -256,13 +268,13 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           IOS_CHANGED: ${{ needs.checks.outputs.ios_changed }}
-          ANDROID_CHANGED: ${{ needs.checks.outputs.android_changed }}
+          KOTLIN_CHANGED: ${{ needs.checks.outputs.kotlin_changed }}
         run: |
           echo "$RESULTS" | jq -e --argjson pr "$IS_PULL_REQUEST" --arg ios "$IOS_CHANGED" \
-            --arg android "$ANDROID_CHANGED" '
+            --arg kotlin "$KOTLIN_CHANGED" '
             to_entries | map(select(
               .value.result != "success" and
               ((.value.result == "skipped" and $pr and
                 (.key == "size" or (.key == "ios" and $ios == "false") or
-                  (.key == "codeql-kotlin" and $android == "false"))) | not)
+                  (.key == "codeql-kotlin" and $kotlin == "false"))) | not)
             ) | "\(.key): \(.value.result)") | if length > 0 then (., halt_error) else "ok" end'
