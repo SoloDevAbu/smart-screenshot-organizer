@@ -1,0 +1,47 @@
+name: Launch probe
+on:
+  push:
+    branches: [claude/project-thread-y3zox2]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5]
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: f
+        run: |
+          native=$(node scripts/ci/fingerprint.js android)
+          images=$(scripts/ci/bundle-android.sh)
+          echo "hash=$native-$images" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/android
+          key: android-app-${{ steps.f.outputs.hash }}
+          fail-on-cache-miss: true
+      - run: scripts/ci/repack.sh android
+      - run: |
+          sed -i '/^maestro test/,$d' scripts/ci/e2e-android.sh
+          cat >> scripts/ci/e2e-android.sh <<'S'
+          for i in 1 2 3 4 5; do
+            adb logcat -G 16M; adb logcat -b all -c || true
+            if ! maestro test --no-ansi --test-output-dir "$RESULTS/m$i" --debug-output "$RESULTS/m$i" .maestro; then
+              echo "HUNG in round $i"
+              adb logcat -b all -d > "$RESULTS/all.txt"
+              grep -E 'am_|wm_|ActivityManager|ActivityTaskManager|Zygote|lowmemorykiller|Maestro|JobScheduler|FATAL|avc: ' "$RESULTS/all.txt" | grep -v 'WM-' | tail -400
+              exit 1
+            fi
+          done
+          S
+          scripts/ci/e2e-android.sh build/app.apk
