@@ -74,6 +74,19 @@ describe('write', () => {
     expect(await countScreenshots(db)).toBe(2);
   });
 
+  it('never gives an old id to a new screenshot', async () => {
+    await add(7);
+    const id = await db.write(async (tx) => {
+      await tx.runAsync('DELETE FROM screenshots', []);
+      const added = await tx.runAsync(
+        "INSERT INTO screenshots (uri, taken_at) VALUES ('b', 1)",
+        [],
+      );
+      return added.lastInsertRowId;
+    });
+    expect(id).toBe(8);
+  });
+
   it('removes everything attached to a deleted screenshot', async () => {
     await add(1);
     await db.write(async (tx) => {
@@ -118,6 +131,12 @@ describe('search', () => {
     await db.write((tx) =>
       tx.execAsync("INSERT INTO screenshots_fts (screenshots_fts) VALUES ('integrity-check')"),
     );
+  });
+
+  it('finds symbols exactly as they were read', async () => {
+    await saveIndexResults(db, [result(1, 'Area 45 m\u00b2, Cafe\u0301')]);
+    expect(await ids('m\u00b2')).toEqual([1]);
+    expect((await ids('caf\u00e9')).sort()).toEqual([1, 2]);
   });
 
   it('treats search operators as plain words', async () => {

@@ -5,10 +5,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import java.io.File
-import kotlinx.coroutines.CancellationException
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,32 +19,43 @@ object QueueRunner {
 
   fun queue(context: Context) = WorkQueue(File(context.filesDir, "screenshot-engine"))
 
-  suspend fun run(context: Context): Int = running.withLock {
+  /** Stops between images when cancelled, never in the middle of one. */
+  suspend fun run(context: Context, limit: Int = Int.MAX_VALUE): Int = running.withLock {
     withContext(Dispatchers.Default) {
       val queue = queue(context)
       var finished = 0
       ImageProcessor(context).use { processor ->
-        while (!isTooHot(context)) {
+        while (finished < limit && !isTooHot(context)) {
           ensureActive()
           val claim = queue.claim() ?: break
-          val line = try {
-            if (claim.attempt > WorkQueue.MAX_ATTEMPTS) {
-              failure(claim.id, "Skipped after repeated crashes")
-            } else {
-              val image = runInterruptible { processor.process(Uri.parse(claim.uri)) }
-              success(claim.id, image)
-            }
-          } catch (error: CancellationException) {
+          val line = resultFor(processor, queue, claim) ?: continue
+          try {
+            queue.complete(claim, line)
+          } catch (error: IOException) {
+            // Most likely full storage. That is not the image's fault.
             queue.release(claim)
             throw error
-          } catch (error: Exception) {
-            failure(claim.id, error.message ?: error.javaClass.simpleName)
           }
-          queue.complete(claim, line)
           finished++
         }
       }
       finished
+    }
+  }
+
+  /** The line to store, or null to try this image again. */
+  private fun resultFor(processor: ImageProcessor, queue: WorkQueue, claim: WorkQueue.Claim): String? {
+    if (claim.attempt > WorkQueue.MAX_ATTEMPTS) return failure(claim.id, "Failed repeatedly")
+    return try {
+      success(claim.id, processor.process(Uri.parse(claim.uri)))
+    } catch (error: SecurityException) {
+      // Photo access was withdrawn. Keep the queue for when it is granted again.
+      queue.release(claim)
+      throw error
+    } catch (error: IOException) {
+      failure(claim.id, error.message ?: "Not a readable image")
+    } catch (error: Exception) {
+      null
     }
   }
 

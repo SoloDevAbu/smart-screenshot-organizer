@@ -5,30 +5,40 @@ enum QueueRunner {
   static let dispatchQueue = DispatchQueue(label: "screenshot-engine", qos: .utility)
 
   /// `shouldStop` is asked before every image, so an orderly stop never interrupts one.
-  static func run(shouldStop: () -> Bool = { false }) throws -> Int {
+  static func run(limit: Int = .max, shouldStop: () -> Bool = { false }) throws -> Int {
     let queue = try WorkQueue.shared()
     var finished = 0
-    while !shouldStop(), !isTooHot, let claim = try queue.claim() {
-      var result: [String: Any] = ["id": claim.id]
+    while finished < limit, !shouldStop(), !isTooHot, let claim = try queue.claim() {
+      guard let result = result(for: claim) else { continue }
       do {
-        if claim.attempt > WorkQueue.maxAttempts {
-          result["error"] = "Skipped after repeated crashes"
-        } else {
-          let image = try ImageProcessor.process(uri: claim.uri)
-          result["text"] = image.text
-          result["hash"] = image.hash
-          result["width"] = image.width
-          result["height"] = image.height
-          result["error"] = NSNull()
-        }
+        let line = try JSONSerialization.data(withJSONObject: result)
+        try queue.complete(claim, resultLine: String(decoding: line, as: UTF8.self))
       } catch {
-        result = ["id": claim.id, "error": error.localizedDescription]
+        // Most likely full storage. That is not the image's fault.
+        try? queue.release(claim)
+        throw error
       }
-      let line = try JSONSerialization.data(withJSONObject: result)
-      try queue.complete(claim, resultLine: String(decoding: line, as: UTF8.self))
       finished += 1
     }
     return finished
+  }
+
+  /// What to store, or nil to try this image again.
+  private static func result(for claim: WorkQueue.Claim) -> [String: Any]? {
+    if claim.attempt > WorkQueue.maxAttempts {
+      return ["id": claim.id, "error": "Failed repeatedly"]
+    }
+    do {
+      let image = try ImageProcessor.process(uri: claim.uri)
+      return [
+        "id": claim.id, "text": image.text, "hash": image.hash,
+        "width": image.width, "height": image.height, "error": NSNull(),
+      ]
+    } catch let error as ImageError {
+      return ["id": claim.id, "error": error.localizedDescription]
+    } catch {
+      return nil
+    }
   }
 
   private static var isTooHot: Bool {

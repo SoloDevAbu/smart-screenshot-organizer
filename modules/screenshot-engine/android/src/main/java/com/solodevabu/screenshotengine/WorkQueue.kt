@@ -32,8 +32,9 @@ class WorkQueue(private val dir: File) {
     while (true) {
       val cursor = readCursor(pendingCursor)
       val (line, end) = readLine(pending, cursor.offset) ?: run {
-        pending.delete()
+        // The cursor goes first: a crash in between then repeats work instead of losing it.
         pendingCursor.delete()
+        pending.delete()
         return null
       }
       val tab = line.indexOf('\t')
@@ -74,8 +75,8 @@ class WorkQueue(private val dir: File) {
   fun acknowledge(from: Long, to: Long) = synchronized(LOCK) {
     if (readCursor(resultsCursor).offset != from) return@synchronized
     if (to >= results.length()) {
-      results.delete()
       resultsCursor.delete()
+      results.delete()
     } else {
       writeCursor(resultsCursor, Cursor(to, 0))
     }

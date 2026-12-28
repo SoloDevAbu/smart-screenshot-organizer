@@ -28,12 +28,13 @@ interface ResultPage {
 interface NativeEngine {
   processImage(uri: string): Promise<ProcessedImage>;
   enqueue(items: QueueItem[]): Promise<void>;
-  processPending(): Promise<number>;
+  processPending(limit: number): Promise<number>;
   readResults(limit: number): Promise<ResultPage>;
   acknowledgeResults(from: number, to: number): Promise<void>;
   scheduleBackgroundWork(): Promise<void>;
   cancelBackgroundWork(): Promise<void>;
   getMemoryUsage(): Promise<number>;
+  getDatabaseDirectory(): Promise<string>;
 }
 
 const native = requireNativeModule<NativeEngine>('ScreenshotEngine');
@@ -44,12 +45,18 @@ export const processImage = (uri: string) => native.processImage(uri);
 /** Adds images to the on-disk queue, which survives the app being closed. */
 export const enqueue = (items: QueueItem[]) => native.enqueue(items);
 
-/** Works through the queue one image at a time. Resolves with how many were finished. */
-export const processPending = () => native.processPending();
+/**
+ * Works through up to `limit` queued images, one at a time. Resolves with how many were finished:
+ * 0 means the queue is empty, or the phone is too hot to continue.
+ */
+export const processPending = (limit: number) => native.processPending(limit);
 
 /** Lets the system run the queue in the background. Never needs a network connection. */
 export const scheduleBackgroundWork = () => native.scheduleBackgroundWork();
 export const cancelBackgroundWork = () => native.cancelBackgroundWork();
+
+/** A folder that system backups skip, so extracted text never leaves the phone. */
+export const getDatabaseDirectory = () => native.getDatabaseDirectory();
 
 /** Memory in use by the app, in bytes. */
 export const getMemoryUsage = () => native.getMemoryUsage();

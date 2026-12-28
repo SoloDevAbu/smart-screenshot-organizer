@@ -22,7 +22,7 @@ export async function saveIndexResults(
           `UPDATE screenshots SET text = ?, phash = ?, width = ?, height = ?, status = ?,
              rules_version = 0 WHERE id = ?`,
           [
-            result.text,
+            result.text.normalize('NFC'),
             result.hash,
             result.width,
             result.height,

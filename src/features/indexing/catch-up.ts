@@ -2,12 +2,15 @@ import { drainResults, processPending, scheduleBackgroundWork } from '@engine';
 import { saveIndexResults } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 
+/** Small enough that new results become searchable while a long queue is still running. */
+const BATCH = 20;
+
 let running: Promise<void> | null = null;
 
 async function run(db: Database): Promise<void> {
   const save = () => drainResults((results) => saveIndexResults(db, results));
   await save();
-  if ((await processPending()) > 0) await save();
+  while ((await processPending(BATCH)) > 0) await save();
 }
 
 /**
@@ -22,6 +25,5 @@ export function catchUp(db: Database): Promise<void> {
 }
 
 export async function startIndexing(db: Database): Promise<void> {
-  await scheduleBackgroundWork();
-  await catchUp(db);
+  await Promise.allSettled([scheduleBackgroundWork(), catchUp(db)]);
 }

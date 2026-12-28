@@ -3,7 +3,7 @@
  * unfinished. Quoting each word keeps FTS5 operators in the input from being run.
  */
 export function toFtsQuery(input: string): string | null {
-  const words = input.normalize('NFKC').match(/[\p{L}\p{N}\p{M}]+/gu);
+  const words = input.normalize('NFC').match(/[\p{L}\p{N}\p{M}]+/gu);
   if (!words) return null;
   return words.map((word) => `"${word}"*`).join(' ');
 }

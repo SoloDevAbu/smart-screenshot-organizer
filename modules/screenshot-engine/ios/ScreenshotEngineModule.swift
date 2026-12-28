@@ -20,8 +20,8 @@ public class ScreenshotEngineModule: Module {
       try WorkQueue.shared().enqueue(items.map { ($0.id, $0.uri) })
     }
 
-    AsyncFunction("processPending") { () -> Int in
-      try QueueRunner.run()
+    AsyncFunction("processPending") { (limit: Int) -> Int in
+      try QueueRunner.run(limit: limit)
     }.runOnQueue(QueueRunner.dispatchQueue)
 
     AsyncFunction("readResults") { (limit: Int) -> [String: Any] in
@@ -39,6 +39,10 @@ public class ScreenshotEngineModule: Module {
 
     AsyncFunction("cancelBackgroundWork") {
       BackgroundIndexing.cancel()
+    }
+
+    AsyncFunction("getDatabaseDirectory") { () -> String in
+      try localOnlyDirectory("database").path
     }
 
     AsyncFunction("getMemoryUsage") { () -> Double in

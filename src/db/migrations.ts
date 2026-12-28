@@ -6,8 +6,9 @@ import type { Database } from './types';
  */
 export const MIGRATIONS: readonly string[] = [
   `
+  -- AUTOINCREMENT: ids are never reused, because the native queue may still hold old ones.
   CREATE TABLE screenshots (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     asset_id TEXT UNIQUE,
     uri TEXT NOT NULL,
     taken_at INTEGER NOT NULL,

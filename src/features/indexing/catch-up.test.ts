@@ -1,10 +1,10 @@
 /** @jest-environment node */
-import { drainResults, processPending, type IndexResult } from '@engine';
+import { drainResults, processPending, scheduleBackgroundWork, type IndexResult } from '@engine';
 import { migrate } from '@/db/migrations';
 import { searchScreenshots } from '@/db/screenshots';
 import { openTestDatabase } from '@/test/node-database';
 
-import { catchUp } from './catch-up';
+import { catchUp, startIndexing } from './catch-up';
 
 const finished = (id: number, text: string): IndexResult => ({
   id,
@@ -28,14 +28,26 @@ it('stores earlier background results before and new ones after processing', asy
     await save(results);
     return results.length;
   });
+  let left = 1;
   jest.mocked(processPending).mockImplementation(async () => {
+    if (left === 0) return 0;
+    left -= 1;
     waiting = [finished(2, 'from the foreground')];
     return 1;
   });
 
   await Promise.all([catchUp(db), catchUp(db)]);
 
-  expect(processPending).toHaveBeenCalledTimes(1);
+  expect(processPending).toHaveBeenCalledTimes(2);
   expect((await searchScreenshots(db, 'from')).map((row) => row.id)).toEqual([2, 1]);
+  close();
+});
+
+it('still indexes now when background work cannot be scheduled', async () => {
+  const { db, close } = await openTestDatabase();
+  jest.mocked(scheduleBackgroundWork).mockRejectedValueOnce(new Error('not permitted'));
+  jest.mocked(processPending).mockReset().mockResolvedValue(0);
+  await startIndexing(db);
+  expect(processPending).toHaveBeenCalled();
   close();
 });

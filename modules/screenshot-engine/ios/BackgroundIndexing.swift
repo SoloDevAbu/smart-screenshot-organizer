@@ -9,11 +9,14 @@ enum BackgroundIndexing {
 
   static func register() {
     BGTaskScheduler.shared.register(
-      forTaskWithIdentifier: identifier, using: QueueRunner.dispatchQueue
+      forTaskWithIdentifier: identifier, using: DispatchQueue.global(qos: .utility)
     ) { task in
+      // Set at once, even if the app itself is still working: iOS kills apps that miss it.
       let stop = StopFlag()
       task.expirationHandler = { stop.set() }
-      let succeeded = (try? QueueRunner.run(shouldStop: { stop.isSet })) != nil
+      let succeeded = QueueRunner.dispatchQueue.sync {
+        (try? QueueRunner.run(shouldStop: { stop.isSet })) != nil
+      }
       if UserDefaults.standard.bool(forKey: enabledKey) { try? submit() }
       task.setTaskCompleted(success: succeeded && !stop.isSet)
     }

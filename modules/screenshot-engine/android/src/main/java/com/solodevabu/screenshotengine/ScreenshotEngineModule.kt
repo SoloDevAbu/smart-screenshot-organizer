@@ -9,8 +9,9 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 
 class QueueItem : Record {
   @Field
@@ -28,7 +29,7 @@ class ScreenshotEngineModule : Module() {
     Name("ScreenshotEngine")
 
     AsyncFunction("processImage") Coroutine { uri: String ->
-      val image = runInterruptible(Dispatchers.Default) {
+      val image = withContext(Dispatchers.Default) {
         ImageProcessor(context).use { it.process(Uri.parse(uri)) }
       }
       return@Coroutine mapOf(
@@ -43,8 +44,8 @@ class ScreenshotEngineModule : Module() {
       QueueRunner.queue(context).enqueue(items.map { it.id to it.uri })
     }
 
-    AsyncFunction("processPending") Coroutine { ->
-      return@Coroutine QueueRunner.run(context)
+    AsyncFunction("processPending") Coroutine { limit: Int ->
+      return@Coroutine QueueRunner.run(context, limit)
     }
 
     AsyncFunction("readResults") { limit: Int ->
@@ -62,6 +63,11 @@ class ScreenshotEngineModule : Module() {
 
     AsyncFunction("cancelBackgroundWork") {
       IndexWorker.cancel(context)
+    }
+
+    // Expo's default place. Backups are switched off for the whole app on Android.
+    AsyncFunction("getDatabaseDirectory") {
+      File(context.filesDir, "SQLite").apply { mkdirs() }.path
     }
 
     AsyncFunction("getMemoryUsage") {

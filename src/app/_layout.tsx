@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { Body, Button, Page } from '@/components/ui';
 import { useDatabaseStatus } from '@/features/startup/database-status';
@@ -11,11 +12,18 @@ import { useDatabaseStatus } from '@/features/startup/database-status';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const { status, start } = useDatabaseStatus();
+  const { status, start, resume } = useDatabaseStatus();
 
   useEffect(() => {
     void start();
   }, [start]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void resume();
+    });
+    return () => subscription.remove();
+  }, [resume]);
 
   useEffect(() => {
     if (status !== 'opening') SplashScreen.hide();

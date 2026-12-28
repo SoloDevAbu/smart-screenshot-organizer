@@ -1,11 +1,17 @@
 import { openDatabaseAsync } from 'expo-sqlite';
 
+import { getDatabaseDirectory } from '@engine';
+
 import { createDatabase } from './connection';
 import { migrate } from './migrations';
 import type { Database } from './types';
 
 async function open(): Promise<Database> {
-  const connection = await openDatabaseAsync('organizer.db');
+  const connection = await openDatabaseAsync(
+    'organizer.db',
+    undefined,
+    await getDatabaseDirectory(),
+  );
   try {
     const db = await createDatabase(connection);
     await migrate(db);

@@ -1,5 +1,20 @@
 import Foundation
 
+/// A folder for private data that must never leave the phone, so iCloud and computer backups skip
+/// it. Files stay readable while the phone is locked, or background work would fail.
+func localOnlyDirectory(_ name: String) throws -> URL {
+  let support = try FileManager.default.url(
+    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+  var directory = support.appendingPathComponent(name, isDirectory: true)
+  try FileManager.default.createDirectory(
+    at: directory, withIntermediateDirectories: true,
+    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+  var values = URLResourceValues()
+  values.isExcludedFromBackup = true
+  try directory.setResourceValues(values)
+  return directory
+}
+
 /// A crash-safe queue kept in plain files, so background work never opens the app's database.
 ///
 /// Work is claimed by moving a cursor through `pending`, and results are appended to `results`,
@@ -38,19 +53,9 @@ final class WorkQueue {
     self.directory = directory
   }
 
-  /// The app's own queue. Files stay readable while the phone is locked, or background work would
-  /// fail, and they are left out of backups.
+  /// The app's own queue.
   static func shared() throws -> WorkQueue {
-    let support = try FileManager.default.url(
-      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    var directory = support.appendingPathComponent("screenshot-engine", isDirectory: true)
-    try FileManager.default.createDirectory(
-      at: directory, withIntermediateDirectories: true,
-      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-    var values = URLResourceValues()
-    values.isExcludedFromBackup = true
-    try directory.setResourceValues(values)
-    return WorkQueue(directory: directory)
+    WorkQueue(directory: try localOnlyDirectory("screenshot-engine"))
   }
 
   func enqueue(_ items: [(id: Int, uri: String)]) throws {
@@ -69,8 +74,9 @@ final class WorkQueue {
       while true {
         let cursor = readCursor(pendingCursor)
         guard let (line, end) = try readLine(pending, at: cursor.offset) else {
-          try remove(pending)
+          // The cursor goes first: a crash in between then repeats work instead of losing it.
           try remove(pendingCursor)
+          try remove(pending)
           return nil
         }
         let parts = line.split(separator: "\t", maxSplits: 1)
@@ -92,6 +98,13 @@ final class WorkQueue {
     }
   }
 
+  /// Gives the image back after an orderly stop, which must not count as a crash.
+  func release(_ claim: Claim) throws {
+    try locked {
+      try writeCursor(pendingCursor, offset: claim.from, attempts: claim.attempt - 1)
+    }
+  }
+
   func readResults(limit: Int) throws -> Page {
     try locked {
       let from = readCursor(resultsCursor).offset
@@ -109,8 +122,8 @@ final class WorkQueue {
     try locked {
       guard readCursor(resultsCursor).offset == from else { return }
       if to >= size(of: results) {
-        try remove(results)
         try remove(resultsCursor)
+        try remove(results)
       } else {
         try writeCursor(resultsCursor, offset: to, attempts: 0)
       }

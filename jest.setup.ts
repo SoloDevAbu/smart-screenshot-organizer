@@ -6,5 +6,6 @@ jest.mock('@engine', () => ({
   drainResults: jest.fn(async () => 0),
   scheduleBackgroundWork: jest.fn(async () => undefined),
   cancelBackgroundWork: jest.fn(async () => undefined),
+  getDatabaseDirectory: jest.fn(async () => '/tmp'),
   getMemoryUsage: jest.fn(async () => 0),
 }));
