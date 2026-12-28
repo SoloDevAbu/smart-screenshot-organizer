@@ -1,5 +1,6 @@
 import { Asset } from 'expo-asset';
 import { useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { getMemoryUsage, processImage } from '@engine';
 import sample from '@/assets/images/engine-check.png';
@@ -26,6 +27,8 @@ export async function runEngineCheck(): Promise<Outcome> {
   }
 }
 
+const describe = ({ ok, text }: Outcome) => `${ok ? 'Working.' : 'Not working.'} ${text}`;
+
 /** Lets people confirm that text recognition works on their phone, for example in airplane mode. */
 export function EngineCheck() {
   const [busy, setBusy] = useState(false);
@@ -33,8 +36,10 @@ export function EngineCheck() {
 
   const check = async () => {
     setBusy(true);
-    setOutcome(await runEngineCheck());
+    const result = await runEngineCheck();
+    setOutcome(result);
     setBusy(false);
+    AccessibilityInfo.announceForAccessibility(describe(result));
   };
 
   return (
@@ -46,12 +51,7 @@ export function EngineCheck() {
         busy={busy}
         onPress={() => void check()}
       />
-      {outcome ? (
-        <Body testID="engine-check-result">
-          {outcome.ok ? 'Working. ' : 'Not working. '}
-          {outcome.text}
-        </Body>
-      ) : null}
+      {outcome ? <Body testID="engine-check-result">{describe(outcome)}</Body> : null}
     </Card>
   );
 }
