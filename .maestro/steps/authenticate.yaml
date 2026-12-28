@@ -1,0 +1,19 @@
+appId: com.solodevabu.screenshotorganizer
+name: Answer the phone's own lock prompt
+---
+# scripts/ci/e2e-android.sh sets this PIN. On iPhone, scripts/ci/e2e-ios.sh keeps showing a matching
+# face, and only the first use asks for permission.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - extendedWaitUntil:
+          visible: .*your private vault
+          timeout: 15000
+      - inputText: '1379'
+      - pressKey: Enter
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn:
+          text: OK|Allow
+          optional: true

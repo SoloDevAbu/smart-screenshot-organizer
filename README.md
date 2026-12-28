@@ -20,6 +20,7 @@ npm run verify    # types, lint, formatting and tests
 | `src/features`              | One folder per feature                                               |
 | `src/db`                    | SQLite schema, upgrades and queries                                  |
 | `modules/screenshot-engine` | Kotlin and Swift: text recognition, image hashing, background worker |
+| `modules/private-vault`     | Kotlin and Swift: encrypted storage for private screenshots          |
 | `scripts/ci`                | What CI runs. Each script also works locally                         |
 
 The `android` and `ios` folders are generated from `app.json` and are not committed.
@@ -28,4 +29,6 @@ The `android` and `ios` folders are generated from `app.json` and are not commit
 
 - Nothing may use the network. Lint and a permission check in CI enforce this.
 - Database changes are new entries in `src/db/migrations.ts`. Merged entries never change.
+- The vault's file format exists in Kotlin and in Swift. Change both together: their tests open the same
+  sample backup.
 - A new Android permission needs an entry, with its reason, in `scripts/ci/check-permissions.sh`.
