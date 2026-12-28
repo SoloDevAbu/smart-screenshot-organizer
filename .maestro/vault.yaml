@@ -1,8 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: The vault opens only with the phone's own lock
 ---
-- launchApp:
-    clearState: true
+- runFlow: steps/start-clean.yaml
 - extendedWaitUntil:
     visible: Collections
     timeout: 60000
