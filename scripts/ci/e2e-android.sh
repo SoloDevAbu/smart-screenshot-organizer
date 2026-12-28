@@ -39,6 +39,9 @@ adb shell cmd connectivity airplane-mode enable
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global $scale 0
 done
+# The vault only works on a phone with a screen lock. .maestro/vault.yaml types this PIN.
+adb shell locksettings set-pin 1379
+adb shell svc power stayon true
 adb install "$1"
 adb logcat -c
 

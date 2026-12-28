@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Shows the system's fingerprint, face or PIN prompt. Granted without asking the person. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+</manifest>
