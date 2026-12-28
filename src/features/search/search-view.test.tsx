@@ -1,0 +1,116 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import { getDatabase } from '@/db/database';
+import type { Database } from '@/db/types';
+
+import { EMPTY_REQUEST, search } from './search';
+import { useSearch } from './search-store';
+import { SearchView } from './search-view';
+
+jest.mock('@/db/database', () => ({ getDatabase: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
+}));
+jest.mock('@/features/indexing/catch-up', () => ({ catchUp: async () => undefined }));
+jest.mock('./search', () => ({
+  ...jest.requireActual<typeof import('./search')>('./search'),
+  search: jest.fn(),
+  countByCategory: async () => ({ payments: 3, travel: 1 }),
+  listTags: async () => [{ id: 4, name: 'Work' }],
+}));
+
+const mockSearch = jest.mocked(search);
+const item = (id: number) => ({
+  id,
+  asset_id: null,
+  uri: `file:///${id}.png`,
+  taken_at: id,
+  width: 1,
+  height: 2,
+  byte_size: 1,
+  category: 'payments' as const,
+  is_favorite: 0 as const,
+  status: 1 as const,
+});
+const page = (ids: number[], hasMore = false, understood: string[] = []) => ({
+  items: ids.map(item),
+  hasMore,
+  understood,
+});
+
+beforeEach(() => {
+  jest.mocked(getDatabase).mockResolvedValue({} as Database);
+  mockSearch.mockReset().mockResolvedValue(page([]));
+  useSearch.setState({ request: EMPTY_REQUEST, answered: EMPTY_REQUEST, items: [], failed: false });
+});
+
+const type = (text: string) => fireEvent.changeText(screen.getByTestId('search-field'), text);
+
+it('starts with the categories in use, and opens one', async () => {
+  mockSearch.mockResolvedValue(page([1, 2, 3]));
+  await render(<SearchView />);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Payments, 3 screenshots' }));
+  expect(await screen.findByText('3 results')).toBeTruthy();
+  expect(mockSearch.mock.lastCall?.[1]).toEqual({ ...EMPTY_REQUEST, category: 'payments' });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Payments' }));
+  expect(await screen.findByText('Find any screenshot')).toBeTruthy();
+});
+
+it('searches once after typing and says what was understood', async () => {
+  mockSearch.mockResolvedValue(page([1], false, ['last week']));
+  await render(<SearchView />);
+  await type('las');
+  await type('last week');
+  expect(await screen.findByText('1 result · also matching last week')).toBeTruthy();
+  expect(mockSearch).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+  expect(await screen.findByText('Find any screenshot')).toBeTruthy();
+});
+
+it('drops a late answer to an older search', async () => {
+  let answerOld = (_: ReturnType<typeof page>) => {};
+  mockSearch
+    .mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)))
+    .mockResolvedValue(page([1, 2]));
+  await render(<SearchView />);
+  await fireEvent.press(screen.getByRole('button', { name: 'This year' }));
+  await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(1));
+  await fireEvent.press(screen.getByRole('button', { name: 'Last 7 days' }));
+  expect(await screen.findByText('2 results')).toBeTruthy();
+  await act(async () => answerOld(page([9])));
+  expect(screen.getByText('2 results')).toBeTruthy();
+});
+
+it('adds the next page without repeats', async () => {
+  mockSearch.mockResolvedValueOnce(page([5, 4], true)).mockResolvedValueOnce(page([4, 3]));
+  await render(<SearchView />);
+  await fireEvent.press(screen.getByRole('button', { name: 'This year' }));
+  await screen.findByText('2+ results');
+  await act(() => useSearch.getState().loadMore());
+  expect(useSearch.getState().items.map(({ id }) => id)).toEqual([5, 4, 3]);
+  expect(mockSearch.mock.lastCall?.[2]).toEqual({ offset: 2 });
+});
+
+it('says when nothing was found, and when the search failed', async () => {
+  await render(<SearchView />);
+  await type('zzz');
+  expect(await screen.findByText('Nothing found')).toBeTruthy();
+  mockSearch.mockRejectedValueOnce(new Error('disk')).mockResolvedValue(page([1]));
+  await type('zzzz');
+  expect(await screen.findByText('Search did not work')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('1 result')).toBeTruthy();
+});
+
+it('switches off a tag that no longer exists', async () => {
+  useSearch.setState({ request: { ...EMPTY_REQUEST, tagId: 99 } });
+  await render(<SearchView />);
+  expect(await screen.findByText('#Work')).toBeTruthy();
+  expect(useSearch.getState().request.tagId).toBeNull();
+});
