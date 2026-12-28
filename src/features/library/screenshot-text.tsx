@@ -5,6 +5,9 @@ import { Text } from 'react-native';
 import { Body, Button, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
 
+/** Long enough to be read out by a screen reader. */
+const COPIED_MS = 5000;
+
 const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
   [ScreenshotStatus.Pending]: 'Not read yet. The app is working through your screenshots.',
   [ScreenshotStatus.Indexed]: 'No text was found in this screenshot.',
@@ -19,7 +22,7 @@ export function ScreenshotText({ row }: { row: ScreenshotRow }) {
 
   useEffect(() => {
     if (!isCopied) return;
-    const timer = setTimeout(() => setIsCopied(false), 2000);
+    const timer = setTimeout(() => setIsCopied(false), COPIED_MS);
     return () => clearTimeout(timer);
   }, [isCopied]);
 

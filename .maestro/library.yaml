@@ -28,6 +28,7 @@ name: Photo access brings in the screenshots and their text
 # To the end of the page, because the button can still be behind the system's own buttons.
 - scroll
 - tapOn: { id: copy-text, waitToSettleTimeoutMs: 500 }
+- takeScreenshot: library-copied
 - assertVisible: Copied
 - takeScreenshot: library-text
 - scrollUntilVisible:
