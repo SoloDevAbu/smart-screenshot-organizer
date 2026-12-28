@@ -34,3 +34,4 @@ limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/
   exit 1
 }
 log_images
+check_viewer_image

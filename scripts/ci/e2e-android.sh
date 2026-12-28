@@ -47,6 +47,7 @@ adb shell content call --uri content://media --method scan_volume --arg external
 adb logcat -c
 
 maestro test --no-ansi --test-output-dir "$RESULTS/maestro" --debug-output "$RESULTS/maestro" .maestro
+check_viewer_image
 
 # The background worker must have run offline once, and must be scheduled again without waiting for
 # a network.

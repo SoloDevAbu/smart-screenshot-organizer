@@ -20,14 +20,18 @@ final class ScreenshotImageView: ExpoView {
   let onShow = EventDispatcher()
   let onFail = EventDispatcher()
 
+  /// Clips the image. React Native masks an image view that is directly inside its own view to the
+  /// size it has at first, which is nothing, so the image would stay invisible.
+  private let frameView = UIView()
   private let imageView = UIImageView()
   private var requested: Request?
   private var loader: ImageLoader?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
-    clipsToBounds = true
-    addSubview(imageView)
+    frameView.clipsToBounds = true
+    frameView.addSubview(imageView)
+    addSubview(frameView)
   }
 
   func update() {
@@ -57,6 +61,7 @@ final class ScreenshotImageView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    frameView.frame = bounds
     placeImage()
     update()
   }
