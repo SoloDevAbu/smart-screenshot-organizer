@@ -1,7 +1,7 @@
 # Shared by the CI scripts. Source it from the repository root.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-export EXPO_NO_TELEMETRY=1 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+export EXPO_NO_TELEMETRY=1 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DISABLE_UPDATE_CHECK=true MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 APP_ID=com.solodevabu.screenshotorganizer
 RESULTS=build/results
 mkdir -p "$RESULTS"
@@ -20,8 +20,8 @@ gradle() {
 }
 
 install_maestro() {
-  local version=2.1.0 zip=build/maestro.zip
-  local sha256=973c34d5dfeb5e746cebf128df8a8003ff471b6146b23cbbac41c9aa36df1066
+  local version=2.14.0 zip=build/maestro.zip
+  local sha256=8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
   if [ ! -x ~/.maestro/bin/maestro ]; then
     curl -fsSL --retry 3 -o "$zip" \
       "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$version/maestro.zip"
