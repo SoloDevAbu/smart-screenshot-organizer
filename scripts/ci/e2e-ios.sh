@@ -15,8 +15,10 @@ install_maestro
 limit 420 xcrun simctl bootstatus "$device" -b
 step "Installing the app"
 limit 120 xcrun simctl install "$device" "$app"
+# GitHub's Macs can need minutes for the first start of the test driver.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 step "Running the flows"
-limit 600 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
   --debug-output "$RESULTS/maestro" .maestro || {
   step "Failed"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
