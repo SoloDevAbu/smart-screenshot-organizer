@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.solodevabu.screenshotengine'
+version = '1.0.0'
+
+android {
+  namespace "com.solodevabu.screenshotengine"
+  // CI builds the release app, so its tests reuse the same compiled code.
+  testBuildType "release"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles "consumer-rules.pro"
+  }
+}
+
+dependencies {
+  // Bundled model: works from the first launch without a download.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  implementation 'androidx.work:work-runtime-ktx:2.10.5'
+
+  testImplementation 'junit:junit:4.13.2'
+}

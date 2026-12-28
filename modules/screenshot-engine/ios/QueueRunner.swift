@@ -1,0 +1,47 @@
+import Foundation
+
+/// Works through the queue. The open app and the background task take turns on `dispatchQueue`, so
+/// both should use small limits.
+enum QueueRunner {
+  static let dispatchQueue = DispatchQueue(label: "screenshot-engine", qos: .utility)
+
+  static func run(limit: Int) throws -> Int {
+    let queue = try WorkQueue.shared()
+    var finished = 0
+    while finished < limit, !isTooHot, let claim = try queue.claim() {
+      let result = try result(for: claim)
+      do {
+        let line = try JSONSerialization.data(withJSONObject: result)
+        try queue.complete(claim, resultLine: String(decoding: line, as: UTF8.self))
+      } catch {
+        // Most likely full storage. That is not the image's fault.
+        try? queue.release(claim)
+        throw error
+      }
+      finished += 1
+    }
+    return finished
+  }
+
+  /// What to store. Errors other than `ImageError` say nothing about the image, for example when
+  /// Vision cannot start. They end the run, and the next run tries again.
+  private static func result(for claim: WorkQueue.Claim) throws -> [String: Any] {
+    if claim.attempt > WorkQueue.maxAttempts {
+      return ["id": claim.id, "error": "Failed repeatedly"]
+    }
+    do {
+      let image = try ImageProcessor.process(uri: claim.uri)
+      return [
+        "id": claim.id, "text": image.text, "hash": image.hash,
+        "width": image.width, "height": image.height, "error": NSNull(),
+      ]
+    } catch let error as ImageError {
+      return ["id": claim.id, "error": error.localizedDescription]
+    }
+  }
+
+  private static var isTooHot: Bool {
+    let state = ProcessInfo.processInfo.thermalState
+    return state == .serious || state == .critical
+  }
+}

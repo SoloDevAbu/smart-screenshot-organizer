@@ -1,0 +1,10 @@
+package-lock.json
+android
+ios
+!modules/**/android
+!modules/**/ios
+.expo
+dist
+expo-env.d.ts
+
+build

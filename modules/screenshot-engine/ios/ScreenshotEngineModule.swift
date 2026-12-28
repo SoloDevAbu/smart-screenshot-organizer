@@ -1,0 +1,65 @@
+import ExpoModulesCore
+
+struct QueueItem: Record {
+  @Field var id: Int = 0
+  @Field var uri: String = ""
+}
+
+public class ScreenshotEngineModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("ScreenshotEngine")
+
+    AsyncFunction("processImage") { (uri: String) -> [String: Any] in
+      let image = try ImageProcessor.process(uri: uri)
+      return [
+        "text": image.text, "hash": image.hash, "width": image.width, "height": image.height,
+      ]
+    }.runOnQueue(QueueRunner.dispatchQueue)
+
+    AsyncFunction("enqueue") { (items: [QueueItem]) in
+      try WorkQueue.shared().enqueue(items.map { ($0.id, $0.uri) })
+    }
+
+    AsyncFunction("processPending") { (limit: Int) -> Int in
+      try QueueRunner.run(limit: limit)
+    }.runOnQueue(QueueRunner.dispatchQueue)
+
+    AsyncFunction("readResults") { (limit: Int) -> [String: Any] in
+      let page = try WorkQueue.shared().readResults(limit: limit)
+      return ["lines": page.lines, "from": Double(page.from), "to": Double(page.to)]
+    }
+
+    AsyncFunction("acknowledgeResults") { (from: Double, to: Double) in
+      try WorkQueue.shared().acknowledge(from: UInt64(from), to: UInt64(to))
+    }
+
+    AsyncFunction("scheduleBackgroundWork") {
+      try BackgroundIndexing.schedule()
+    }
+
+    AsyncFunction("cancelBackgroundWork") {
+      BackgroundIndexing.cancel()
+    }
+
+    AsyncFunction("getDatabaseDirectory") { () -> String in
+      try localOnlyDirectory("database").path
+    }
+
+    AsyncFunction("getMemoryUsage") { () -> Double in
+      memoryFootprint()
+    }
+  }
+}
+
+/// The number iOS itself uses when deciding whether an app takes too much memory.
+private func memoryFootprint() -> Double {
+  var info = task_vm_info_data_t()
+  var count = mach_msg_type_number_t(
+    MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+  let status = withUnsafeMutablePointer(to: &info) {
+    $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+      task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+    }
+  }
+  return status == KERN_SUCCESS ? Double(info.phys_footprint) : 0
+}

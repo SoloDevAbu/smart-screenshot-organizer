@@ -1,0 +1,31 @@
+import { create } from 'zustand';
+
+import { getDatabase } from '@/db/database';
+import { DatabaseTooNewError } from '@/db/migrations';
+import { catchUp, startIndexing } from '@/features/indexing/catch-up';
+
+interface DatabaseStatus {
+  status: 'opening' | 'ready' | 'failed' | 'too-new';
+  start: () => Promise<void>;
+  resume: () => Promise<void>;
+}
+
+/** Whether the library is usable. Nothing is shown before it is open and upgraded. */
+export const useDatabaseStatus = create<DatabaseStatus>((set, get) => ({
+  status: 'opening',
+  start: async () => {
+    try {
+      const db = await getDatabase();
+      set({ status: 'ready' });
+      // Indexing problems must not block the library. Opening the app again retries.
+      void startIndexing(db);
+    } catch (error) {
+      set({ status: error instanceof DatabaseTooNewError ? 'too-new' : 'failed' });
+    }
+  },
+  /** Picks up what the background worker finished while the app was away. */
+  resume: async () => {
+    if (get().status !== 'ready') return;
+    await catchUp(await getDatabase()).catch(() => undefined);
+  },
+}));

@@ -1,0 +1,301 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of an older one. Runs on main always finish, to fill the caches.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  CI: 1
+  EXPO_NO_TELEMETRY: 1
+  NODE_VERSION: 22
+
+jobs:
+  checks:
+    name: Types, style, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      android_hash: ${{ steps.fingerprint.outputs.android }}
+      kotlin_changed: ${{ steps.kotlin_passed.outputs.cache-hit != 'true' }}
+      ios_key: ${{ steps.ios_key.outputs.key }}
+      ios_changed: ${{ steps.ios_passed.outputs.cache-hit != 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: |
+          echo "android=$(node scripts/ci/fingerprint.js android)" >> "$GITHUB_OUTPUT"
+          echo "ios=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      # The iPhone result also depends on how the app is tested.
+      - id: ios_key
+        env:
+          APP: ${{ steps.fingerprint.outputs.ios }}
+          TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/e2e-ios.sh') }}
+        run: echo "key=ios-passed-$APP-$TESTS" >> "$GITHUB_OUTPUT"
+      # Pull requests skip slow native jobs when the same native code has already passed them.
+      - id: kotlin_passed
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/kotlin-passed
+          key: kotlin-passed-${{ steps.fingerprint.outputs.android }}
+          lookup-only: true
+      - id: ios_passed
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/ios-passed
+          key: ${{ steps.ios_key.outputs.key }}
+          lookup-only: true
+      - name: Run all checks side by side
+        run: scripts/ci/parallel.sh "npm run typecheck" "npm run lint" "npm run format:check" "npm test -- --ci"
+
+  security:
+    name: Secrets and dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: v8.30.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - id: gitleaks
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/go/bin/gitleaks
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}
+      # Go checks the download against the public checksum database.
+      - if: steps.gitleaks.outputs.cache-hit != 'true'
+        run: go install "github.com/zricethezav/gitleaks/v8@$GITLEAKS_VERSION"
+      - name: Look for leaked secrets in every commit
+        run: ~/go/bin/gitleaks git --redact --no-banner --verbose .
+      - name: Look for known vulnerabilities
+        run: npm audit --audit-level=high
+
+  codeql:
+    name: Code scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+
+  # Kotlin can only be scanned while it is compiled, unlike the languages above.
+  codeql-kotlin:
+    name: Code scanning (Kotlin)
+    needs: checks
+    if: github.event_name != 'pull_request' || needs.checks.outputs.kotlin_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json', 'modules/*/android/build.gradle') }}
+          restore-keys: gradle-
+      - run: npm ci --no-audit --no-fund
+      # Dependencies are compiled first, so that only this repository's code is scanned.
+      - run: scripts/ci/compile-kotlin.sh dependencies
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      - run: scripts/ci/compile-kotlin.sh modules
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      # Not on pull requests: the scan also succeeds when it finds a problem, and skipping it on the
+      # next push would hide that problem.
+      - if: github.event_name != 'pull_request'
+        run: mkdir -p build/passed && touch build/passed/kotlin-passed
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/kotlin-passed
+          key: kotlin-passed-${{ needs.checks.outputs.android_hash }}
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js android)" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/android
+          key: android-app-${{ steps.fingerprint.outputs.hash }}
+
+      # Same native code as an earlier build: only put the new JavaScript into it.
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: scripts/ci/repack.sh android
+
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.app.outputs.cache-hit != 'true'
+        id: gradle
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json', 'modules/*/android/build.gradle') }}
+          restore-keys: gradle-
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ci/build-android.sh
+      # Saved right after the build, so that a failed test later on does not waste the downloads.
+      - if: steps.app.outputs.cache-hit != 'true' && steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/android
+          key: android-app-${{ steps.fingerprint.outputs.hash }}
+      - name: Check that the app has no internet permission
+        run: scripts/ci/check-permissions.sh build/app.apk
+      - name: Run the app offline on an emulator
+        timeout-minutes: 15
+        run: scripts/ci/e2e-android.sh build/app.apk
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: android-results
+          path: build/results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ios:
+    name: iPhone
+    needs: checks
+    if: github.event_name != 'pull_request' || needs.checks.outputs.ios_changed == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: scripts/ci/repack.sh ios
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ci/build-ios.sh
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+      - name: Run the app on a simulator
+        timeout-minutes: 20
+        run: scripts/ci/e2e-ios.sh build/app.app
+      # Pull requests skip this job when they find this marker, so only success may write it.
+      - run: mkdir -p build/passed && touch build/passed/ios-passed
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: build/passed/ios-passed
+          key: ${{ needs.checks.outputs.ios_key }}
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ios-results
+          path: build/results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  size:
+    name: Android download size
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('package-lock.json', 'modules/*/android/build.gradle') }}
+          restore-keys: gradle-
+      - run: npm ci --no-audit --no-fund
+      - run: scripts/ci/check-size.sh
+
+  # The only check that branch protection has to require.
+  passed:
+    name: All checks passed
+    if: always()
+    needs: [checks, security, codeql, codeql-kotlin, android, ios, size]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+          IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+          IOS_CHANGED: ${{ needs.checks.outputs.ios_changed }}
+          KOTLIN_CHANGED: ${{ needs.checks.outputs.kotlin_changed }}
+        run: |
+          echo "$RESULTS" | jq -e --argjson pr "$IS_PULL_REQUEST" --arg ios "$IOS_CHANGED" \
+            --arg kotlin "$KOTLIN_CHANGED" '
+            to_entries | map(select(
+              .value.result != "success" and
+              ((.value.result == "skipped" and $pr and
+                (.key == "size" or (.key == "ios" and $ios == "false") or
+                  (.key == "codeql-kotlin" and $kotlin == "false"))) | not)
+            ) | "\(.key): \(.value.result)") | if length > 0 then (., halt_error) else "ok" end'
