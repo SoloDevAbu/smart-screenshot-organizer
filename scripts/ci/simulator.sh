@@ -1,4 +1,4 @@
-# Starts an iPhone simulator. Source it after common.sh.
+# Starts an iPhone simulator. Source it after common.sh. SIMULATOR chooses another model.
 step() { echo "$(date -u +%T) $*"; }
 # macOS has no `timeout` command.
 limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
@@ -13,7 +13,8 @@ start_simulator() {
 }
 
 device=$(xcrun simctl list devices available --json |
-  jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test("^iPhone"))}] | sort_by(.os) | last | .d.udid')
+  jq -r --arg model "${SIMULATOR:-^iPhone}" '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test($model))}] | sort_by(.os) | last | .d.udid')
+[ "$device" != null ] || { echo "::error::No simulator called ${SIMULATOR:-iPhone}"; exit 1; }
 step "Starting simulator $device"
 start_simulator & # Meanwhile, Maestro is downloaded.
 install_maestro

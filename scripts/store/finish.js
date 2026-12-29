@@ -12,7 +12,7 @@ async function main() {
   const names = fs
     .readdirSync(source, { recursive: true })
     .filter((name) => /^\d-[a-z]+\.png$/.test(path.basename(name)));
-  if (names.length !== 6) throw new Error(`Expected 6 pictures, found: ${names.join(', ')}`);
+  if (names.length !== 7) throw new Error(`Expected 7 pictures, found: ${names.join(', ')}`);
   fs.mkdirSync(target, { recursive: true });
   for (const name of names.sort()) {
     const image = await jimp.read(path.join(source, name));

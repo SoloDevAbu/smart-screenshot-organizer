@@ -18,6 +18,7 @@ All of this happens on your phone.
 | Images you share with the app    | To keep them in your library, when you choose this app in another app's share menu. The app stores its own copy.                                                             |
 | The text in your screenshots     | To make them searchable, to choose a category, and to find links, phone numbers, email addresses, dates, prices and postal addresses. The text is read by your phone itself. |
 | What you add, such as a category | To keep your screenshots organized the way you want.                                                                                                                         |
+| Reminders that you set           | To show you a notification at the time you chose. Your phone does this itself, without any push service. On Android you can also allow exact times.                          |
 | Fingerprint, face or screen lock | To open the private vault. Your phone does the check. The app only learns whether it succeeded and never sees your fingerprint, face or code.                                |
 
 The app never changes a screenshot. It deletes one, or moves it into the private vault, only when you
@@ -25,8 +26,11 @@ ask for it.
 
 ## What leaves your phone
 
-Nothing, unless you send it yourself. For example, you can copy text into another app, share or export screenshots, or save an
-encrypted backup of the vault in a place you choose. What happens to it there depends on that place.
+Nothing, unless you send it yourself. For example, you can copy text into another app, share or export
+screenshots, or save an encrypted backup of the vault in a place you choose. You can also open a link,
+call or message a number, write an email, look up an address on the map or add an event to your calendar
+from what a screenshot says. The app then hands only that detail to the app that your phone opens, and
+never reads your calendar, contacts or messages. What happens to it there depends on that app or place.
 
 - **On Android**, the app does not have permission to use the internet, so Android itself prevents it
   from sending anything. The app contains Google's ML Kit to read text. ML Kit can normally report
@@ -56,7 +60,7 @@ storage.
 ## Permissions you control
 
 You can take back access to photos, or limit it to some photos, at any time in your phone's settings.
-The app keeps working with what you allow.
+There you can also turn off notifications. The app keeps working with what you allow.
 
 ## Children
 

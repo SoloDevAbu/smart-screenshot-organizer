@@ -3,11 +3,6 @@
 Ready to paste. Limits are in brackets. The texts describe the finished app, so check them against the
 app once more before you submit: a store can reject an app for a feature that is not there.
 
-**Not in the app yet** when this was written on December 29, 2026: collections, tags, favorites,
-importing from other apps, batch actions (Phase 4), quick actions and reminders (Phase 5), duplicates,
-cleanup and storage insights (Phase 6). Their lines are marked with ◇. Remove the mark when a feature
-is merged, or the line if it is dropped.
-
 ## Both stores
 
 - **App name** (30): Smart Screenshot Organizer
@@ -30,15 +25,15 @@ FIND IT FAST
 USE WHAT IS IN IT
 • Copy the text of any screenshot
 • See the links, phone numbers, email addresses, dates, prices and addresses found in it
-◇ • Open a link, call a number, write an email or add an event to your calendar
-◇ • Set a reminder for a screenshot
+• Open a link, call or message a number, write an email, see an address on the map or add an event to your calendar
+• Set a reminder for a screenshot
 
 KEEP ORDER
-◇ • Create collections, add tags, and mark favorites
-◇ • Organize, share or delete many screenshots at once
-◇ • Bring in images from other apps
-◇ • Find duplicates and similar screenshots
-◇ • See how much space screenshots take, and review the ones you may not need
+• Create collections, add tags, and mark favorites
+• Organize, share or delete many screenshots at once
+• Bring in images from other apps
+• Find duplicates and similar screenshots
+• See how much space screenshots take, and review the ones you may not need
 
 KEEP PRIVATE THINGS PRIVATE
 • Move sensitive screenshots into an encrypted vault that opens with your fingerprint, face or screen lock
@@ -83,6 +78,8 @@ The app needs no account and no internet connection. To try it:
 3. Wait until the screenshots have been read. The top of the library shows the progress.
 4. Open Search and type a word that appears in one of the screenshots.
 
+Reminders are notifications that the app schedules on the device. There is no push service.
+The share extension adds images from other apps' share sheets to the library. It has no screen of its own beyond a short confirmation.
 The private vault is under Collections. It needs a device passcode and uses Face ID or Touch ID.
 
 Photo access: the app finds screenshots by their type in the photo library and opens only those. It also works if only some photos are shared.
