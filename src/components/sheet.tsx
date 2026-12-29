@@ -59,7 +59,7 @@ export function Sheet({
             >
               {title}
             </Text>
-            <LinkButton label={closeLabel} onPress={onClose} />
+            <LinkButton testID="close-sheet" label={closeLabel} onPress={onClose} />
           </View>
           <ScrollView className="shrink grow-0" keyboardShouldPersistTaps="handled">
             {children}

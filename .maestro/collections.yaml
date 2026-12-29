@@ -19,11 +19,14 @@ name: Several screenshots go into a collection and get a tag
 - inputText: Trips
 - takeScreenshot: collections-sheet
 - tapOn: { id: add-group }
-# The field is empty again, so this is the entry in the list.
+# The iPhone's test driver cannot see check marks. The number on the tab below proves them.
 - extendedWaitUntil:
-    visible: { text: Trips, checked: true }
+    notVisible: There are no collections yet.*
     timeout: 20000
-- tapOn: Done
+- assertVisible: Trips
+- takeScreenshot: collections-filed
+# Not by its name, which the iPhone's keyboard also has.
+- tapOn: { id: close-sheet }
 - assertNotVisible: { id: selection-bar }
 
 - longPressOn: { id: screenshot-tile, index: 0 }

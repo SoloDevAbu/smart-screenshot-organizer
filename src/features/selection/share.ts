@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { exportImages, shareImages, type HandedOver } from '@engine';
 import { listOriginals } from '@/db/screenshots';
 import type { Database } from '@/db/types';
+import { refreshLibrary } from '@/features/library/library-store';
 
 /** Other apps rarely take more, and Android refuses very long lists. */
 const MOST_AT_ONCE = 500;
@@ -29,6 +30,8 @@ export async function shareScreenshots(db: Database, ids: readonly number[]): Pr
   }
   const result = await shareImages((await listOriginals(db, ids)).map((row) => row.uri));
   reportSkipped(result);
+  // This app is in the list too. On the iPhone it stays in front, so nothing else would notice.
+  void refreshLibrary();
   return result.count > 0;
 }
 
