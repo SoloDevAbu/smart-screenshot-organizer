@@ -32,7 +32,8 @@ export type Category = (typeof CATEGORIES)[number];
 export const ENTITY_KINDS = ['url', 'phone', 'email', 'date', 'price', 'address'] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
-export const ScreenshotStatus = { Pending: 0, Indexed: 1, Failed: 2 } as const;
+/** `OnlyInCloud`: iOS moved the image to iCloud. It is tried again after each start of the app. */
+export const ScreenshotStatus = { Pending: 0, Indexed: 1, Failed: 2, OnlyInCloud: 3 } as const;
 export type ScreenshotStatus = (typeof ScreenshotStatus)[keyof typeof ScreenshotStatus];
 
 export interface ScreenshotRow {
@@ -42,6 +43,7 @@ export interface ScreenshotRow {
   uri: string;
   /** Milliseconds since 1970. */
   taken_at: number;
+  modified_at: number;
   width: number;
   height: number;
   byte_size: number;
@@ -51,4 +53,10 @@ export interface ScreenshotRow {
   category: Category;
   is_favorite: 0 | 1;
   status: ScreenshotStatus;
+  /**
+   * 0 when the app cannot see this image now, because the person limited photo access or took out the
+   * memory card. Lists must leave such rows out. They are kept, so that tags and reminders are still
+   * there when the image comes back.
+   */
+  is_available: 0 | 1;
 }

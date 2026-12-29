@@ -4,21 +4,17 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
-import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.media.ExifInterface
 import android.net.Uri
-import android.os.Build
-import androidx.annotation.RequiresApi
+import android.util.Size
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.Closeable
-import java.io.File
 import java.io.IOException
-import kotlin.math.sqrt
 
 data class ProcessedImage(val text: String, val hash: String, val width: Int, val height: Int)
 
@@ -28,11 +24,8 @@ class ImageProcessor(private val context: Context) : Closeable {
 
   /** Blocks, so call it off the main thread. Throws [IOException] if this is not a usable image. */
   fun process(uri: Uri): ProcessedImage {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    open(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-    val (width, height) = bounds.outWidth to bounds.outHeight
-    if (width <= 0 || height <= 0) throw IOException("Not a readable image")
-
+    val size = ImageFiles.size(context, uri)
+    val (width, height) = size.width to size.height
     val isTall = height > MAX_RATIO * width && width.toLong() * height > MAX_PIXELS
     if (!isTall || isTurned(uri)) return processWhole(uri, width, height)
     val decoder = regionDecoder(uri) ?: return processWhole(uri, width, height)
@@ -48,7 +41,7 @@ class ImageProcessor(private val context: Context) : Closeable {
   }
 
   private fun processWhole(uri: Uri, width: Int, height: Int): ProcessedImage {
-    val bitmap = decode(uri, width, height)
+    val bitmap = ImageFiles.decode(context, uri, MAX_PIXELS)
     try {
       val text = recognize(bitmap)?.text.orEmpty()
       // Decoding applies the rotation stored in photos, which the size in the file ignores.
@@ -79,7 +72,7 @@ class ImageProcessor(private val context: Context) : Closeable {
         bitmap.recycle()
       }
     }
-    val small = decodeSampled(uri, width, height, HASH_PIXELS)
+    val small = ImageFiles.decodeSampled(context, uri, Size(width, height), HASH_PIXELS)
     try {
       return ProcessedImage(lines.text, hash(small), width, height)
     } finally {
@@ -90,7 +83,7 @@ class ImageProcessor(private val context: Context) : Closeable {
   /** Whether the file asks to be shown rotated, which reading it in strips would ignore. */
   private fun isTurned(uri: Uri): Boolean = try {
     val normal = listOf(ExifInterface.ORIENTATION_UNDEFINED, ExifInterface.ORIENTATION_NORMAL)
-    open(uri).use {
+    ImageFiles.open(context, uri).use {
       ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, normal.first()) !in normal
     }
   } catch (error: IOException) {
@@ -99,7 +92,7 @@ class ImageProcessor(private val context: Context) : Closeable {
 
   /** Null for formats that cannot be read in strips, such as GIF. */
   private fun regionDecoder(uri: Uri): BitmapRegionDecoder? = try {
-    open(uri).use {
+    ImageFiles.open(context, uri).use {
       @Suppress("DEPRECATION") // The replacement needs Android 12.
       BitmapRegionDecoder.newInstance(it, false)
     }
@@ -116,47 +109,6 @@ class ImageProcessor(private val context: Context) : Closeable {
   private fun hash(bitmap: Bitmap) = PerceptualHash.compute(bitmap.width, bitmap.height) { y, row ->
     bitmap.getPixels(row, 0, row.size, 0, y, row.size, 1)
   }
-
-  private fun decode(uri: Uri, width: Int, height: Int): Bitmap =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      decodeScaled(uri)
-    } else {
-      decodeSampled(uri, width, height, MAX_PIXELS)
-    }
-
-  /** Shrinks while decoding, so the full-size image never exists in memory. */
-  @RequiresApi(Build.VERSION_CODES.P)
-  private fun decodeScaled(uri: Uri): Bitmap {
-    val source = if (uri.scheme == "file") {
-      ImageDecoder.createSource(File(requireNotNull(uri.path)))
-    } else {
-      ImageDecoder.createSource(context.contentResolver, uri)
-    }
-    return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-      val pixels = info.size.width.toLong() * info.size.height
-      if (pixels > MAX_PIXELS) {
-        val scale = sqrt(MAX_PIXELS.toDouble() / pixels)
-        decoder.setTargetSize(
-          maxOf(1, (info.size.width * scale).toInt()),
-          maxOf(1, (info.size.height * scale).toInt())
-        )
-      }
-      // The hash reads pixels, which a hardware bitmap does not allow.
-      decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-    }
-  }
-
-  private fun decodeSampled(uri: Uri, width: Int, height: Int, maxPixels: Long): Bitmap {
-    val options = BitmapFactory.Options().apply { inSampleSize = 1 }
-    while (width.toLong() * height / options.inSampleSize / options.inSampleSize > maxPixels) {
-      options.inSampleSize *= 2
-    }
-    return open(uri).use { BitmapFactory.decodeStream(it, null, options) }
-      ?: throw IOException("Not a readable image")
-  }
-
-  private fun open(uri: Uri) =
-    context.contentResolver.openInputStream(uri) ?: throw IOException("Image is not available")
 
   private companion object {
     /** About one 1080 x 2400 screen: 10 MB in memory, and still sharp enough for small text. */

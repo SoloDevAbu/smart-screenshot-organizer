@@ -11,7 +11,10 @@ import java.io.RandomAccessFile
  * same image may be done twice, but none is lost.
  */
 class WorkQueue(private val dir: File) {
-  data class Claim(val id: Long, val uri: String, val attempt: Int, internal val from: Long, internal val to: Long)
+  /** [stamp] goes back with the result, so that a result for an older version can be recognized. */
+  data class Item(val id: Long, val stamp: String, val uri: String)
+
+  data class Claim(val item: Item, val attempt: Int, internal val from: Long, internal val to: Long)
   data class Page(val lines: List<String>, val from: Long, val to: Long)
 
   private data class Cursor(val offset: Long, val attempts: Int)
@@ -21,11 +24,40 @@ class WorkQueue(private val dir: File) {
   private val results = File(dir, "results")
   private val resultsCursor = File(dir, "results.cursor")
 
-  fun enqueue(items: List<Pair<Long, String>>) = synchronized(LOCK) {
-    if (items.isEmpty()) return@synchronized
-    require(items.none { (_, uri) -> uri.any { it == '\n' || it == '\t' } }) { "Invalid image address" }
-    append(pending, items.joinToString("") { (id, uri) -> "$id\t$uri\n" })
+  /**
+   * Replaces the waiting work. Call it only while no image is claimed. A crash in between leaves the
+   * old work, which then starts from the beginning.
+   *
+   * An image that was in progress when the app crashed stays first and keeps its count. Otherwise a
+   * harmful image could crash the app forever, because new screenshots would reset the count.
+   */
+  fun replace(items: List<Item>) = synchronized(LOCK) {
+    require(items.none { item -> (item.stamp + item.uri).any { it == '\n' || it == '\t' } }) {
+      "Invalid image address"
+    }
+    val cursor = readCursor(pendingCursor)
+    val crashed = if (cursor.attempts > 0) readLine(pending, cursor.offset)?.first else null
+    val first = items.find { format(it) == crashed }
+    dir.mkdirs()
+    val next = File(dir, "pending.tmp")
+    next.bufferedWriter().use { out ->
+      if (first != null) out.write("${format(first)}\n")
+      for (item in items) if (item !== first) out.write("${format(item)}\n")
+    }
+    pendingCursor.delete()
+    check(next.renameTo(pending)) { "Could not save the queue" }
+    if (first != null) writeCursor(pendingCursor, Cursor(0, cursor.attempts))
   }
+
+  private fun format(item: Item) = "${item.id}\t${item.stamp}\t${item.uri}"
+
+  private fun parse(line: String): Item? {
+    val parts = line.split('\t')
+    val id = parts[0].toLongOrNull()
+    return if (parts.size == 3 && id != null) Item(id, parts[1], parts[2]) else null
+  }
+
+  fun hasWork(): Boolean = synchronized(LOCK) { readCursor(pendingCursor).offset < pending.length() }
 
   /** The next image, or null when the queue is empty. `attempt` grows when earlier tries crashed. */
   fun claim(): Claim? = synchronized(LOCK) {
@@ -37,14 +69,13 @@ class WorkQueue(private val dir: File) {
         pending.delete()
         return null
       }
-      val tab = line.indexOf('\t')
-      val id = if (tab > 0) line.substring(0, tab).toLongOrNull() else null
-      if (id == null) {
+      val item = parse(line)
+      if (item == null) {
         writeCursor(pendingCursor, Cursor(end, 0))
         continue
       }
       writeCursor(pendingCursor, Cursor(cursor.offset, cursor.attempts + 1))
-      return Claim(id, line.substring(tab + 1), cursor.attempts + 1, cursor.offset, end)
+      return Claim(item, cursor.attempts + 1, cursor.offset, end)
     }
     @Suppress("UNREACHABLE_CODE")
     null

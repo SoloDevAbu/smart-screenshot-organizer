@@ -18,6 +18,9 @@ class QueueItem : Record {
   val id: Long = 0
 
   @Field
+  val stamp: String = ""
+
+  @Field
   val uri: String = ""
 }
 
@@ -44,8 +47,24 @@ class ScreenshotEngineModule : Module() {
       )
     }
 
-    AsyncFunction("enqueue") { items: List<QueueItem> ->
-      QueueRunner.queue(context).enqueue(items.map { it.id to it.uri })
+    AsyncFunction("getLibraryState") Coroutine { ->
+      return@Coroutine withContext(Dispatchers.IO) { ScreenshotLibrary.state(context) }
+    }
+
+    AsyncFunction("listScreenshots") Coroutine { ->
+      return@Coroutine withContext(Dispatchers.IO) { ScreenshotLibrary.list(context) }
+    }
+
+    AsyncFunction("findExisting") Coroutine { assetIds: List<String> ->
+      return@Coroutine withContext(Dispatchers.IO) { ScreenshotLibrary.existing(context, assetIds) }
+    }
+
+    AsyncFunction("setQueue") Coroutine { items: List<QueueItem> ->
+      QueueRunner.replace(context, items.map { WorkQueue.Item(it.id, it.stamp, it.uri) })
+    }
+
+    AsyncFunction("hasQueuedWork") {
+      QueueRunner.queue(context).hasWork()
     }
 
     AsyncFunction("processPending") Coroutine { limit: Int ->
@@ -76,6 +95,14 @@ class ScreenshotEngineModule : Module() {
 
     AsyncFunction("getMemoryUsage") {
       Debug.getPss() * 1024.0
+    }
+
+    View(ScreenshotImageView::class) {
+      Events("onShow", "onFail")
+      Prop("uri") { view: ScreenshotImageView, uri: String -> view.uri = uri }
+      Prop("version") { view: ScreenshotImageView, version: Double -> view.version = version }
+      Prop("maxPixels") { view: ScreenshotImageView, pixels: Double -> view.maxPixels = pixels.toLong() }
+      OnViewDidUpdateProps { view: ScreenshotImageView -> view.update() }
     }
   }
 }

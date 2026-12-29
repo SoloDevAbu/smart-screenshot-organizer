@@ -1,0 +1,64 @@
+/** @jest-environment node */
+import { Asset } from 'expo-media-library';
+
+import { findExisting } from '@engine';
+import { migrate } from '@/db/migrations';
+import { countScreenshots } from '@/db/screenshots';
+import type { Database } from '@/db/types';
+import { openTestDatabase } from '@/test/node-database';
+
+import { deleteScreenshots } from './originals';
+
+jest.mock('expo-media-library', () => ({
+  Asset: Object.assign(
+    jest.fn((id: string) => ({ id })),
+    { delete: jest.fn() },
+  ),
+}));
+jest.mock('./library-store', () => ({ reloadLibrary: jest.fn() }));
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+
+const rows = [1, 2].map((id) => ({ id, asset_id: `${id}0`, uri: `content://${id}0` }));
+let db: Database;
+let close: () => void;
+
+beforeEach(async () => {
+  ({ db, close } = await openTestDatabase());
+  await migrate(db);
+  await db.write((tx) =>
+    tx.execAsync(`INSERT INTO screenshots (id, asset_id, uri, taken_at)
+      VALUES (1, '10', 'content://10', 1), (2, '20', 'content://20', 2)`),
+  );
+  jest.mocked(Asset.delete).mockReset().mockResolvedValue(undefined);
+});
+afterEach(() => close());
+
+it('asks once for all and removes the rows', async () => {
+  jest.mocked(findExisting).mockResolvedValue([]);
+  expect(await deleteScreenshots(db, rows)).toBe(true);
+  expect(jest.mocked(Asset.delete).mock.calls).toEqual([
+    [[{ id: 'content://10' }, { id: 'content://20' }]],
+  ]);
+  expect(await countScreenshots(db)).toBe(0);
+});
+
+it('changes nothing when the person declines', async () => {
+  jest
+    .mocked(Asset.delete)
+    .mockRejectedValue(new Error("User didn't grant write permission to requested files."));
+  jest.mocked(findExisting).mockResolvedValue(['10', '20']);
+  expect(await deleteScreenshots(db, rows)).toBe(false);
+  expect(await countScreenshots(db)).toBe(2);
+});
+
+it('keeps the rows of files that are still there', async () => {
+  jest.mocked(findExisting).mockResolvedValue(['20']);
+  await expect(deleteScreenshots(db, rows)).rejects.toThrow('could not be deleted');
+  expect(await countScreenshots(db)).toBe(1);
+});
+
+it('reports other problems', async () => {
+  jest.mocked(Asset.delete).mockRejectedValue(new Error('storage is broken'));
+  jest.mocked(findExisting).mockResolvedValue(['10', '20']);
+  await expect(deleteScreenshots(db, rows)).rejects.toThrow('storage is broken');
+});

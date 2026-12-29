@@ -2,6 +2,7 @@ import ExpoModulesCore
 
 struct QueueItem: Record {
   @Field var id: Int = 0
+  @Field var stamp: String = ""
   @Field var uri: String = ""
 }
 
@@ -16,8 +17,25 @@ public class ScreenshotEngineModule: Module {
       ]
     }.runOnQueue(QueueRunner.dispatchQueue)
 
-    AsyncFunction("enqueue") { (items: [QueueItem]) in
-      try WorkQueue.shared().enqueue(items.map { ($0.id, $0.uri) })
+    AsyncFunction("getLibraryState") { () -> String? in
+      try PhotoLibrary.state()
+    }
+
+    AsyncFunction("listScreenshots") { () -> [String: Any] in
+      try PhotoLibrary.list()
+    }
+
+    AsyncFunction("findExisting") { (assetIds: [String]) -> [String] in
+      try PhotoLibrary.existing(assetIds)
+    }
+
+    // On this queue no image is in progress.
+    AsyncFunction("setQueue") { (items: [QueueItem]) in
+      try WorkQueue.shared().replace(items.map { .init(id: $0.id, stamp: $0.stamp, uri: $0.uri) })
+    }.runOnQueue(QueueRunner.dispatchQueue)
+
+    AsyncFunction("hasQueuedWork") { () -> Bool in
+      try WorkQueue.shared().hasWork()
     }
 
     AsyncFunction("processPending") { (limit: Int) -> Int in
@@ -47,6 +65,14 @@ public class ScreenshotEngineModule: Module {
 
     AsyncFunction("getMemoryUsage") { () -> Double in
       memoryFootprint()
+    }
+
+    View(ScreenshotImageView.self) {
+      Events("onShow", "onFail")
+      Prop("uri") { (view: ScreenshotImageView, uri: String) in view.uri = uri }
+      Prop("version") { (view: ScreenshotImageView, version: Double) in view.version = version }
+      Prop("maxPixels") { (view: ScreenshotImageView, pixels: Double) in view.maxPixels = pixels }
+      OnViewDidUpdateProps { (view: ScreenshotImageView) in view.update() }
     }
   }
 }

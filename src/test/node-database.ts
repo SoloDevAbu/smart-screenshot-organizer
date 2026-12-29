@@ -4,11 +4,10 @@ import { createDatabase } from '@/db/connection';
 import type { Database, Writer } from '@/db/types';
 
 /** A real SQLite database (with FTS5) for tests, behind the same interface as the app's. */
-export async function openTestDatabase(path = ':memory:'): Promise<{
+export async function openTestDatabase(sqlite = new DatabaseSync(':memory:')): Promise<{
   db: Database;
   close: () => void;
 }> {
-  const sqlite = new DatabaseSync(path);
   const connection: Writer = {
     execAsync: async (sql) => sqlite.exec(sql),
     runAsync: async (sql, params) => {

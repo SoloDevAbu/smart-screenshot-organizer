@@ -3,7 +3,10 @@ const mockNative = {
   readResults: jest.fn(),
   acknowledgeResults: jest.fn(async (_from: number, _to: number) => undefined),
 };
-jest.mock('expo', () => ({ requireNativeModule: () => mockNative }));
+jest.mock('expo', () => ({
+  requireNativeModule: () => mockNative,
+  requireNativeView: () => 'View',
+}));
 
 const { drainResults } = jest.requireActual<typeof import('@engine')>('@engine');
 

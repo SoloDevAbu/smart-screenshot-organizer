@@ -59,7 +59,8 @@ export async function search(
     // Only punctuation was typed.
     return { items: [], understood: [], hasMore: false };
   }
-  const where: string[] = [];
+  // Hidden ones are on a memory card that was taken out, or are no longer shared with the app.
+  const where = ['s.is_available = 1'];
   const params: SqlValue[] = [];
   const add = (condition: string, ...values: SqlValue[]) => {
     where.push(condition);
@@ -101,7 +102,7 @@ export async function search(
     ? 'screenshots_fts f JOIN screenshots s ON s.id = f.rowid'
     : 'screenshots s';
   const rows = await db.getAllAsync<ScreenshotListItem>(
-    `SELECT ${LIST_COLUMNS} FROM ${from} WHERE ${where.join(' AND ') || '1'}
+    `SELECT ${LIST_COLUMNS} FROM ${from} WHERE ${where.join(' AND ')}
      ORDER BY ${query.match ? 'f.rank, ' : ''}s.taken_at DESC, s.id DESC LIMIT ? OFFSET ?`,
     [...params, limit + 1, offset],
   );
@@ -114,8 +115,8 @@ export async function search(
 
 export async function countByCategory(db: Reader): Promise<Partial<Record<Category, number>>> {
   const rows = await db.getAllAsync<{ category: Category; n: number }>(
-    `SELECT category, COUNT(*) AS n FROM screenshots WHERE status <> ${ScreenshotStatus.Pending}
-     GROUP BY category`,
+    `SELECT category, COUNT(*) AS n FROM screenshots
+     WHERE is_available = 1 AND status <> ${ScreenshotStatus.Pending} GROUP BY category`,
     [],
   );
   return Object.fromEntries(rows.map((row) => [row.category, row.n]));
