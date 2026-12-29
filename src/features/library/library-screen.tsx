@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Button, Card, Page } from '@/components/ui';
+import { getDatabase } from '@/db/database';
+import { listScreenshotIds } from '@/db/screenshots';
 import { useIndexProgress } from '@/features/indexing/progress';
+import { SelectionBar } from '@/features/selection/selection-bar';
+import { useSelection } from '@/features/selection/use-selection';
 
 import {
   askForAccess,
@@ -45,16 +50,23 @@ function AccessIsOff() {
   );
 }
 
-function Header() {
+function Header({ onSelect }: { onSelect: () => void }) {
   const access = useLibrary((state) => state.access);
   const hasFailed = useLibrary((state) => state.hasFailed);
+  const isEmpty = useLibrary((state) => state.items.length === 0);
   const remaining = useIndexProgress((state) => state.remaining);
   return (
     <View className="gap-4 px-5 pb-2">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="text-3xl font-bold text-ink dark:text-ink-dark">
-          Library
-        </Text>
+        <View className="flex-row items-center justify-between">
+          <Text
+            accessibilityRole="header"
+            className="text-3xl font-bold text-ink dark:text-ink-dark"
+          >
+            Library
+          </Text>
+          {isEmpty ? null : <LinkButton label="Select" onPress={onSelect} />}
+        </View>
         {remaining > 0 ? (
           <Text className="text-sm text-muted dark:text-muted-dark">
             Reading text, {remaining.toLocaleString('en')} to go. You can keep using the app.
@@ -92,6 +104,7 @@ export function LibraryScreen() {
   const access = useLibrary((state) => state.access);
   const items = useLibrary((state) => state.items);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const selection = useSelection();
 
   if (access === 'ask') return <AskForAccess />;
   if (access === 'off') return <AccessIsOff />;
@@ -105,12 +118,18 @@ export function LibraryScreen() {
     <View className="flex-1 bg-surface dark:bg-surface-dark">
       <ScreenshotGrid
         items={items}
-        header={<Header />}
+        header={<Header onSelect={() => selection.start()} />}
         empty={<Empty />}
         onEndReached={() => void loadMore()}
         refreshing={isRefreshing}
         onRefresh={() => void refresh()}
         groupByMonth
+        selection={selection}
+      />
+      <SelectionBar
+        selection={selection}
+        startsAtTop
+        listAll={async () => listScreenshotIds(await getDatabase())}
       />
     </View>
   );

@@ -67,31 +67,36 @@ export async function organizePending(db: Database): Promise<number> {
   return total;
 }
 
-/** Moves a screenshot to a category for good. Null returns it to automatic sorting. */
-export async function chooseCategory(
+/** Moves screenshots to a category for good. Null returns them to automatic sorting. */
+export async function chooseCategories(
   db: Database,
-  id: number,
+  ids: readonly number[],
   category: Category | null,
 ): Promise<void> {
+  const list = JSON.stringify(ids);
   if (category !== null) {
     await db.write((tx) =>
       tx.runAsync(
         `UPDATE screenshots SET category = ?, category_reason = NULL, category_is_manual = 1
-         WHERE id = ?`,
-        [category, id],
+         WHERE id IN (SELECT value FROM json_each(?))`,
+        [category, list],
       ),
     );
     return;
   }
+  // Those that are automatic already keep their category, so they need no work.
   await db.write((tx) =>
     tx.runAsync(
       `UPDATE screenshots SET category = 'other', category_is_manual = 0, rules_version = 0
-       WHERE id = ?`,
-      [id],
+       WHERE category_is_manual = 1 AND id IN (SELECT value FROM json_each(?))`,
+      [list],
     ),
   );
   await organizePending(db);
 }
+
+export const chooseCategory = (db: Database, id: number, category: Category | null) =>
+  chooseCategories(db, [id], category);
 
 export interface ScreenshotFacts {
   category: Category;

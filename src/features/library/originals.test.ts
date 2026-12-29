@@ -62,3 +62,20 @@ it('reports other problems', async () => {
   jest.mocked(findExisting).mockResolvedValue(['10', '20']);
   await expect(deleteScreenshots(db, rows)).rejects.toThrow('storage is broken');
 });
+
+it('asks again for every 2,000, and stops when the person declines', async () => {
+  const many = Array.from({ length: 4001 }, (_, index) => ({
+    id: index + 10,
+    asset_id: `a${index}`,
+    uri: `content://a${index}`,
+  }));
+  jest.mocked(findExisting).mockImplementation(async (ids) => (ids.includes('a2000') ? ids : []));
+  jest
+    .mocked(Asset.delete)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("User didn't grant write permission to requested files."));
+  expect(await deleteScreenshots(db, many)).toBe(false);
+  expect(jest.mocked(Asset.delete).mock.calls.map(([assets]) => assets.length)).toEqual([
+    2000, 2000,
+  ]);
+});

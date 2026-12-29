@@ -2,11 +2,13 @@ import { Asset } from 'expo-media-library';
 import { Platform } from 'react-native';
 
 import { findExisting } from '@engine';
-import type { Database, ScreenshotRow } from '@/db/types';
+import type { Original } from '@/db/screenshots';
+import type { Database } from '@/db/types';
 
 import { reloadLibrary } from './library-store';
 
-type Original = Pick<ScreenshotRow, 'id' | 'asset_id' | 'uri'>;
+/** Android refuses longer lists. */
+const MOST_PER_QUESTION = 2000;
 
 function assetIdOf(row: Original): string {
   if (row.asset_id === null) throw new Error('This image is not in the photo library.');
@@ -15,13 +17,20 @@ function assetIdOf(row: Original): string {
 
 /**
  * Deletes screenshots from the phone and from the app. The system asks the person once for the whole
- * list. Resolves with false when they decline, and nothing has changed then.
+ * list, or once for every 2,000. Resolves with false when they decline. Only what they agreed to
+ * before that is gone then.
  *
  * The photo library decides what counts as deleted, not the answer of the system: older Android
  * versions do not report files that could not be deleted.
  */
 export async function deleteScreenshots(db: Database, rows: readonly Original[]): Promise<boolean> {
-  if (rows.length === 0) return true;
+  for (let start = 0; start < rows.length; start += MOST_PER_QUESTION) {
+    if (!(await deletePart(db, rows.slice(start, start + MOST_PER_QUESTION)))) return false;
+  }
+  return true;
+}
+
+async function deletePart(db: Database, rows: readonly Original[]): Promise<boolean> {
   const assetIds = rows.map(assetIdOf);
   let problem: unknown = null;
   try {

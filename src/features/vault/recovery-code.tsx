@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Button } from '@/components/ui';
 import { copySecret } from '@vault';
 
-import { LinkButton, VaultErrorText } from './vault-ui';
+import { VaultErrorText } from './vault-ui';
 
 const CODE_SIZE = 28;
 

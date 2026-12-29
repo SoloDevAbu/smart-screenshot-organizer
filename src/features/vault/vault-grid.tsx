@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Card } from '@/components/ui';
 import { VaultImage, type VaultItem } from '@vault';
 
 import { confirmDelete, confirmMoveOut } from './vault-actions';
 import { useVault } from './vault-store';
-import { Bar, LinkButton, VaultErrorText } from './vault-ui';
+import { Bar, VaultErrorText } from './vault-ui';
 
 const GAP = 2;
 const MIN_TILE = 110;

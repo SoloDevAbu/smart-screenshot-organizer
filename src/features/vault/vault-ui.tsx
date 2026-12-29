@@ -1,35 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { useVault } from './vault-store';
-
-export function LinkButton({
-  label,
-  onPress,
-  isDanger = false,
-  disabled = false,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  isDanger?: boolean;
-  disabled?: boolean;
-  testID?: string;
-}) {
-  const color = isDanger ? 'text-red-700 dark:text-red-300' : 'text-brand dark:text-brand-dark';
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      className={`min-h-12 justify-center active:opacity-60 ${disabled ? 'opacity-40' : ''}`}
-    >
-      <Text className={`text-base font-semibold ${color}`}>{label}</Text>
-    </Pressable>
-  );
-}
 
 /** A row of buttons above a page. */
 export function Bar({ children }: { children: ReactNode }) {
