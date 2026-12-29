@@ -33,6 +33,10 @@ run_with_driver() {
   step "Failed"
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
+  # What every thread of the app is waiting for, in case it is stuck.
+  sample "$(pgrep -x ScreenshotOrganizer | tail -1)" 1 -mayDie -file "$RESULTS/threads.txt" \
+    > /dev/null 2>&1 || true
+  sed '/^Total number/,$d' "$RESULTS/threads.txt" 2> /dev/null | cut -c1-200 || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
   xcrun simctl spawn "$device" log show --last 5m --predicate \
