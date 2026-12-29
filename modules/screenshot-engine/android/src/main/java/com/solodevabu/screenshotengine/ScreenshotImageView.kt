@@ -52,7 +52,7 @@ class ScreenshotImageView(context: Context, appContext: AppContext) : ExpoView(c
 
   fun update() {
     if (!isAttachedToWindow || width == 0 || height == 0 || uri.isEmpty()) return
-    val request = Request(uri, version, maxPixels, if (maxPixels > 0) null else Size(width, height))
+    val request = Request(uri, version, maxPixels, if (maxPixels > 0) null else thumbnailSize())
     val previous = requested
     if (request == previous) return
     job?.cancel()
@@ -72,6 +72,12 @@ class ScreenshotImageView(context: Context, appContext: AppContext) : ExpoView(c
       }
     }
   }
+
+  /**
+   * Android fits the whole image into the size it is asked for. In a view that is wider than tall, a
+   * tall screenshot would come back far too narrow and look blurred.
+   */
+  private fun thumbnailSize() = Size(width, if (width > height) width * 2 else height)
 
   private suspend fun load(request: Request): Bitmap = withContext(decoding) {
     val address = Uri.parse(request.uri)
