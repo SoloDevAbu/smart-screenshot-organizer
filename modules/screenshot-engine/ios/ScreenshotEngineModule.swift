@@ -33,6 +33,11 @@ public class ScreenshotEngineModule: Module {
       try PhotoLibrary.existing(assetIds)
     }
 
+    // Not on the queue that all modules share, because a large file takes a moment.
+    AsyncFunction("digestFile") { (uri: String) -> String in
+      try ImageProcessor.digest(uri: uri)
+    }.runOnQueue(DispatchQueue.global(qos: .utility))
+
     AsyncFunction("listImported") { () -> String in
       try ImportedImages.list()
     }

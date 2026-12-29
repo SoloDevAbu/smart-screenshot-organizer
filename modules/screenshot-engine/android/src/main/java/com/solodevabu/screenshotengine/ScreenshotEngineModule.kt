@@ -66,6 +66,10 @@ class ScreenshotEngineModule : Module() {
       return@Coroutine withContext(Dispatchers.IO) { ScreenshotLibrary.existing(context, assetIds) }
     }
 
+    AsyncFunction("digestFile") Coroutine { uri: String ->
+      return@Coroutine withContext(Dispatchers.IO) { ImageFiles.digest(context, address(uri)) }
+    }
+
     AsyncFunction("listImported") Coroutine { ->
       return@Coroutine withContext(Dispatchers.IO) { ImportedImages.list(context) }
     }

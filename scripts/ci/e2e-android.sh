@@ -42,6 +42,7 @@ fi
 
 scripts/ci/accessibility-android.sh
 
+# The flows after this one delete photos, so they run last.
 # Move a screenshot into the vault, and look for it in everything the app has stored.
 run_last_flow() {
   local flow=$1
@@ -49,6 +50,7 @@ run_last_flow() {
   maestro test --no-ansi --test-output-dir "$RESULTS/$flow" --debug-output "$RESULTS/$flow" "$@" \
     ".maestro/last/$flow.yaml"
 }
+run_last_flow cleanup
 run_last_flow move-to-vault
 code=$(grep -rhoE 'Recovery code [0-9A-Z-]{34}' "$RESULTS/move-to-vault" | tail -1 | cut -d ' ' -f 3)
 [ -n "$code" ] || { echo "::error::The recovery code is not in the log"; exit 1; }

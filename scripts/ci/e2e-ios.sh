@@ -70,6 +70,7 @@ if ! xcrun simctl spawn "$device" log show --last 30m --predicate \
   report_failure
 fi
 run_with_driver .maestro/last/reminders.yaml || report_failure
+run_with_driver .maestro/last/cleanup.yaml || report_failure
 run_with_driver .maestro/last/move-to-vault.yaml || report_failure
 step "Installing the app over itself, as an update does"
 # iOS then moves the app's files to another folder. Stored addresses must still work.
