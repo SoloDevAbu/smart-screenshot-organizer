@@ -9,6 +9,45 @@ twice limit 240 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
 twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
+# On a busy Mac, Photos has given no image to anybody for the first 10 minutes after the simulator
+# started. The app says so and tries again, but the flows would fail. So this waits until the app has
+# read every test image once. Usually that takes seconds.
+wait_for_photos() {
+  local goal database start=$SECONDS opened=-120 finished=0
+  goal=$(find .maestro/media -name '*.png' | wc -l)
+  database="$(xcrun simctl get_app_container "$device" "$APP_ID" data)/Library/Application Support/database/organizer.db"
+  xcrun simctl privacy "$device" grant photos "$APP_ID"
+  while [ "$finished" -lt "$goal" ]; do
+    if [ $((SECONDS - start)) -gt 900 ]; then
+      echo "::error::Photos handed over only $finished of $goal images in 15 minutes"
+      return 1
+    fi
+    # After three tries the app leaves an image alone until it is opened again.
+    if [ $((SECONDS - opened)) -ge 120 ]; then
+      xcrun simctl terminate "$device" "$APP_ID" 2> /dev/null || true
+      limit 90 xcrun simctl launch "$device" "$APP_ID" || true
+      opened=$SECONDS
+    fi
+    sleep 2
+    # Asking for a file that is not there yet would create it.
+    [ -f "$database" ] || continue
+    finished=$(/usr/bin/sqlite3 -readonly -cmd '.timeout 5000' "$database" \
+      'SELECT COUNT(*) FROM screenshots WHERE status = 1' || echo 0)
+  done
+  step "The app read all $goal test images after $((SECONDS - start)) s"
+  xcrun simctl terminate "$device" "$APP_ID" || true
+  if [ $((SECONDS - start)) -gt 120 ]; then photos_log; fi
+}
+# What the system's own photo service did meanwhile.
+photos_log() {
+  step "What Photos was doing"
+  uptime
+  xcrun simctl spawn "$device" log show --last 20m --style compact --predicate \
+    'process IN {"assetsd", "photolibraryd"} AND messageType IN {"error", "fault"}' |
+    cut -c1-300 | tail -60 || true
+}
+step "Waiting for Photos"
+wait_for_photos || { photos_log; exit 1; }
 # The vault needs Face ID: switch it on, and show the simulator a matching face every second. A small
 # program does it from inside. Starting `notifyutil` each time took up to 19 seconds on a busy Mac,
 # and Face ID can give up before that.
