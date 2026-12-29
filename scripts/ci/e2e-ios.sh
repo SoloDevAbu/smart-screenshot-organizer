@@ -2,33 +2,13 @@
 # Installs the release app on an iPhone simulator and runs the main user flows.
 source "$(dirname "$0")/common.sh"
 app=$PWD/$1
+source scripts/ci/simulator.sh
 
-step() { echo "$(date -u +%T) $*"; }
-# macOS has no `timeout` command.
-limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
-# Only for preparing the simulator, which can hang on a busy Mac. Tests get no second try.
-twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
-# Usually takes 2 minutes, but busy Macs have needed 9.
-start_simulator() {
-  limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
-  xcrun simctl boot "$device"
-  # It prints its progress several times a second.
-  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
-}
-
-device=$(xcrun simctl list devices available --json |
-  jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test("^iPhone"))}] | sort_by(.os) | last | .d.udid')
-step "Starting simulator $device"
-start_simulator & # Meanwhile, Maestro is downloaded.
-install_maestro
-wait $!
 step "Installing the app"
 twice limit 240 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
 twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
-# GitHub's Macs can need minutes for the first start of the test driver.
-export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 # The vault needs Face ID: switch it on, and show the simulator a matching face every second.
 xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
@@ -53,6 +33,10 @@ run_with_driver() {
   step "Failed"
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
+  # What every thread of the app is waiting for, in case it is stuck.
+  sample "$(pgrep -x ScreenshotOrganizer | tail -1)" 1 -mayDie -file "$RESULTS/threads.txt" \
+    > /dev/null 2>&1 || true
+  sed '/^Total number/,$d' "$RESULTS/threads.txt" 2> /dev/null | cut -c1-200 || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
   xcrun simctl spawn "$device" log show --last 5m --predicate \
@@ -71,6 +55,15 @@ run_with_driver() {
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
+step "Taking pictures with the largest text, in dark mode"
+xcrun simctl ui "$device" appearance dark
+xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+# The flow before this one leaves the vault open, which locks as soon as another screen opens.
+for screen in library: search:search collections:collections settings:settings detail:screenshot/2; do
+  limit 60 xcrun simctl openurl "$device" "screenshotorganizer://${screen#*:}" || true
+  sleep 6
+  xcrun simctl io "$device" screenshot "$RESULTS/large-text-${screen%%:*}.png" || true
+done
 log_images
 check_viewer_image
 step "Looking for the moved screenshot in the app's files"

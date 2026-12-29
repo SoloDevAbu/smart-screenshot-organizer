@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ export function ViewerScreen() {
   const [hasFailed, setHasFailed] = useState(false);
   return (
     <View className="flex-1 bg-black">
+      <StatusBar style="light" />
       {row && !hasFailed ? (
         <ZoomableImage
           uri={row.uri}

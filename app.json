@@ -76,7 +76,8 @@
         }
       ],
       "./plugins/with-debug-internet",
-      "./plugins/with-share-extension"
+      "./plugins/with-share-extension",
+      "./plugins/with-no-phone-transfer"
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }

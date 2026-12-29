@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+
+import { LiveText } from '@/components/ui';
 
 import { useVault } from './vault-store';
 
@@ -13,14 +15,9 @@ export function Bar({ children }: { children: ReactNode }) {
 /** A failure, read out loud by screen readers when it appears. */
 export function ErrorText({ children }: { children: string }) {
   return (
-    <Text
-      testID="vault-error"
-      accessibilityLiveRegion="polite"
-      accessibilityRole="alert"
-      className="text-base text-red-700 dark:text-red-300"
-    >
+    <LiveText testID="vault-error" isError>
       {children}
-    </Text>
+    </LiveText>
   );
 }
 

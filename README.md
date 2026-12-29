@@ -34,3 +34,24 @@ The `android` and `ios` folders are generated from `app.json` and are not commit
 - The vault's file format exists in Kotlin and in Swift. Change both together: their tests open the same
   sample backup.
 - A new Android permission needs an entry, with its reason, in `scripts/ci/check-permissions.sh`.
+
+## Accessibility
+
+Every screen has to work with a screen reader, with the largest text, in dark mode and for unsteady
+hands. Most of it is checked without extra work:
+
+- After each test in a `.tsx` file, `src/test/accessibility.ts` checks what is on the screen: names
+  and roles, touch targets of 48, contrast in light and dark mode, and text that can grow. Give every
+  new screen, and each of its states, a test that shows it. Call `expectAccessible()` for what a test
+  shows only in between.
+- `scripts/ci/accessibility-android.sh` measures the real screens on the emulator and takes pictures
+  with the largest text in dark mode. Add new screens to its list, and look at the pictures.
+
+What no test can see:
+
+- Use `Title`, `Card`, `Body`, `Button`, `Chip` and `LinkButton`. They have the right sizes and colors.
+- Text that changes by itself, such as a result or an error, is a `LiveText`. After an action without
+  a visible result nearby, call `announce`.
+- Do not put a button inside something that can be tapped. Place them side by side.
+- Color alone must not carry a meaning, and nothing may work only with a swipe, a long press or a
+  pinch. Offer a button or `accessibilityActions` as well.

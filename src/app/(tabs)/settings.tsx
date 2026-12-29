@@ -1,7 +1,13 @@
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
-import { Body, Card, Page } from '@/components/ui';
+import { Body, Button, Card, Page } from '@/components/ui';
 import { EngineCheck } from '@/features/settings/engine-check';
+
+const PRIVACY_POLICY =
+  'https://github.com/SoloDevAbu/smart-screenshot-organizer/blob/main/docs/privacy-policy.md';
+
+const openPrivacyPolicy = () =>
+  Linking.openURL(PRIVACY_POLICY).catch(() => Alert.alert('Privacy policy', PRIVACY_POLICY));
 
 export default function SettingsScreen() {
   return (
@@ -17,6 +23,8 @@ export default function SettingsScreen() {
             anything.
           </Body>
         ) : null}
+        <Button label="Privacy policy" onPress={() => void openPrivacyPolicy()} />
+        <Body>Opens in your browser.</Body>
       </Card>
       <EngineCheck />
     </Page>

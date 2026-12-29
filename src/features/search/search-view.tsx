@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { LinkButton } from '@/components/link-button';
-import { Body, Button, Card } from '@/components/ui';
+import { Body, Button, Card, LiveText, Title } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
 import { subscribeToChanges } from '@/features/collections/use-live';
@@ -38,12 +38,11 @@ function SearchField() {
         value={text}
         onChangeText={(value) => update({ text: value })}
         placeholder="Words, dates, categories or tags"
-        placeholderClassName="text-muted dark:text-muted-dark"
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
         maxLength={200}
-        className="min-h-12 flex-1 px-4 text-base text-ink dark:text-ink-dark"
+        className="placeholder:text-muted dark:placeholder:text-muted-dark min-h-12 flex-1 px-4 text-base text-ink dark:text-ink-dark"
       />
       {text ? (
         <Pressable
@@ -114,14 +113,11 @@ function Filters({ onSelect }: { onSelect: () => void }) {
       )}
       {isAnswered ? (
         <View className="flex-row items-center justify-between gap-4 px-5">
-          <Text
-            testID="search-summary"
-            accessibilityLiveRegion="polite"
-            className="shrink text-sm text-muted dark:text-muted-dark"
-          >
-            {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}`}
-            {understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''}
-          </Text>
+          <LiveText testID="search-summary" className="shrink">
+            {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}${
+              understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''
+            }`}
+          </LiveText>
           {items.length > 0 ? <LinkButton label="Select" onPress={onSelect} /> : null}
         </View>
       ) : null}
@@ -230,12 +226,7 @@ export function SearchView() {
       className="flex-1 bg-surface dark:bg-surface-dark"
       style={{ paddingTop: insets.top + 16 }}
     >
-      <Text
-        accessibilityRole="header"
-        className="px-5 pb-4 text-3xl font-bold text-ink dark:text-ink-dark"
-      >
-        Search
-      </Text>
+      <Title className="px-5 pb-4">Search</Title>
       <SearchField />
       <View className="h-3" />
       <ScreenshotGrid

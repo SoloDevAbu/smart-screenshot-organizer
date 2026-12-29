@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import { LinkButton } from '@/components/link-button';
-import { Body, Button, Card, Page } from '@/components/ui';
+import { Body, Button, Card, Page, Title } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { listScreenshotIds } from '@/db/screenshots';
 import { useIndexProgress } from '@/features/indexing/progress';
@@ -56,13 +56,8 @@ function Header({ onSelect }: { onSelect: () => void }) {
   return (
     <View className="gap-4 px-5 pb-2">
       <View className="gap-1">
-        <View className="flex-row items-center justify-between">
-          <Text
-            accessibilityRole="header"
-            className="text-3xl font-bold text-ink dark:text-ink-dark"
-          >
-            Library
-          </Text>
+        <View className="flex-row flex-wrap items-center justify-between gap-x-4">
+          <Title>Library</Title>
           {isEmpty ? null : <LinkButton label="Select" onPress={onSelect} />}
         </View>
         {remaining > 0 ? (

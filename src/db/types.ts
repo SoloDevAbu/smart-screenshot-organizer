@@ -37,7 +37,10 @@ export type Category = (typeof CATEGORIES)[number];
 export const ENTITY_KINDS = ['url', 'phone', 'email', 'date', 'price', 'address'] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
-/** `OnlyInCloud`: iOS moved the image to iCloud. It is tried again after each start of the app. */
+/**
+ * `OnlyInCloud`: iOS did not hand over the image, usually because it moved it to iCloud. It is tried
+ * again after each start of the app.
+ */
 export const ScreenshotStatus = { Pending: 0, Indexed: 1, Failed: 2, OnlyInCloud: 3 } as const;
 export type ScreenshotStatus = (typeof ScreenshotStatus)[keyof typeof ScreenshotStatus];
 
