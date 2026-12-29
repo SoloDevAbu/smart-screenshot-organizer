@@ -1,0 +1,76 @@
+# Takes the pictures for the store pages from the real app. Start it by hand after the screens have
+# changed, and download the results from the run's page.
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 1
+  EXPO_NO_TELEMETRY: 1
+  NODE_VERSION: 22
+
+jobs:
+  android:
+    name: Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      # The app that CI has already built and tested, if there is one.
+      - id: fingerprint
+        run: |
+          native=$(node scripts/ci/fingerprint.js android)
+          images=$(scripts/ci/bundle-android.sh)
+          echo "hash=$native-$images" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/android
+          key: android-app-${{ steps.fingerprint.outputs.hash }}
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: scripts/ci/repack.sh android
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ci/build-android.sh
+      - run: scripts/store/android.sh build/app.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: google-play, path: build/store, retention-days: 30 }
+
+  ios:
+    name: App Store
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: scripts/ci/repack.sh ios
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ci/build-ios.sh
+      - run: scripts/store/ios.sh build/app.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: app-store, path: build/store, retention-days: 30 }
