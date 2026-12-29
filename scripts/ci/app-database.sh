@@ -4,9 +4,10 @@ files="/data/data/$APP_ID/files/SQLite"
 fail() { echo "::error::$1"; exit 1; }
 
 become_root() {
-  adb root > /dev/null
-  # Android restarts its side of the connection for this.
+  # Android restarts its side of the connection for this. Right after the start of the emulator the
+  # connection can also be closed for a moment, so this asks again.
   for _ in $(seq 30); do
+    adb root > /dev/null 2>&1 || true
     if [ "$(adb shell id -u 2> /dev/null)" = 0 ]; then return; fi
     sleep 1
   done

@@ -50,7 +50,7 @@ node scripts/ci/make-library.js build/library "$TOTAL"
 find build/library -name '*.png' | sort | xargs -n 500 xcrun simctl addmedia "$device"
 step 'Opening the app'
 xcrun simctl install "$device" "$1"
-maestro --device "$device" test --no-ansi .maestro/scale/start.yaml
+run_with_driver .maestro/scale/start.yaml
 folder=$(xcrun simctl get_app_container "$device" "$APP_ID" data)
 database="$folder/Library/Application Support/database/organizer.db"
 found=$(query 'SELECT COUNT(*) FROM screenshots WHERE is_available = 1')
