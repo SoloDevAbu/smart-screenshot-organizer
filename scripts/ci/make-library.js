@@ -17,26 +17,38 @@ function chunk(type, data) {
 }
 const END = chunk('IEND', Buffer.alloc(0));
 
-/** The test screenshots' own mark, by which iPhones recognize a screenshot, with another date. */
-const mark = (() => {
-  const start = real[0].indexOf('eXIf') - 4;
-  return real[0].subarray(start + 8, start + 8 + real[0].readUInt32BE(start));
-})();
-const dateAt = mark.indexOf(':', mark.indexOf('20')) - 4;
-function markWith(time) {
-  const data = Buffer.from(mark);
-  data.write(time.toISOString().slice(0, 19).replaceAll('-', ':').replace('T', ' '), dateAt);
-  return chunk('eXIf', data);
+/** Start and end of the first piece of this type in a PNG. */
+function find(image, type) {
+  const start = image.indexOf(type) - 4;
+  return start < 0 ? null : [start, start + 12 + image.readUInt32BE(start)];
 }
-/** Puts the mark in front of the image data, and removes one that is already there. */
+/**
+ * The marks in the test screenshots by which iPhones recognize a screenshot, with another date. The
+ * one in `eXIf` alone is not enough.
+ */
+const marks = ['iTXt', 'eXIf'].map((type) => {
+  const [start, end] = find(real[0], type);
+  const data = real[0].subarray(start + 8, end - 4);
+  const [date, divider] = type === 'eXIf' ? [/\d{4}:\d\d:\d\d /, ':'] : [/\d{4}-\d\d-\d\dT/, '-'];
+  return { type, data, divider, dateAt: data.toString('latin1').search(date) };
+});
+function marksWith(time) {
+  return marks.map(({ type, data, divider, dateAt }) => {
+    const copy = Buffer.from(data);
+    const [day, clock] = time.toISOString().slice(0, 19).split('T');
+    copy.write(day.replaceAll('-', divider) + (type === 'eXIf' ? ' ' : 'T') + clock, dateAt);
+    return chunk(type, copy);
+  });
+}
+/** Puts the marks in front of the image data, and removes those that are already there. */
 function withMark(image, time) {
-  const old = image.indexOf('eXIf') - 4;
-  const clean =
-    old < 0
-      ? image
-      : Buffer.concat([image.subarray(0, old), image.subarray(old + 12 + image.readUInt32BE(old))]);
-  const at = clean.indexOf('IDAT') - 4;
-  return Buffer.concat([clean.subarray(0, at), markWith(time), clean.subarray(at)]);
+  let clean = image;
+  for (const { type } of marks) {
+    const old = find(clean, type);
+    if (old) clean = Buffer.concat([clean.subarray(0, old[0]), clean.subarray(old[1])]);
+  }
+  const [at] = find(clean, 'IDAT');
+  return Buffer.concat([clean.subarray(0, at), ...marksWith(time), clean.subarray(at)]);
 }
 
 /** A PNG of one grey, 720 x 1560. */

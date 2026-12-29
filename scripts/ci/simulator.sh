@@ -20,8 +20,9 @@ install_maestro
 wait $!
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
+# All flows together take about 10 minutes, but busy Macs have needed more than 18.
 run_flows() {
-  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+  limit 2100 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
     --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
 }
 # Without its driver Maestro has not run any flow yet, so this is not a second try for a test.
