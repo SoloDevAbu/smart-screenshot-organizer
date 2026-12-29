@@ -15,7 +15,9 @@ export interface Action {
 const open = (label: string, address: string): Action => ({
   label,
   run: async () => {
-    await Linking.openURL(address);
+    // iOS answers with false when no app takes the address, although the types do not say so.
+    const isOpened: unknown = await Linking.openURL(address);
+    if (isOpened === false) throw new Error('No app opened this address');
   },
 });
 

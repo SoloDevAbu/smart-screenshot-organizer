@@ -38,6 +38,11 @@ it.each([
   expect(openURL).toHaveBeenCalledWith(address);
 });
 
+it('reports an address that no app takes', async () => {
+  openURL.mockResolvedValueOnce(false as unknown as void);
+  await expect(run({ kind: 'phone', value: '123', label: '123' }, 'Call')).rejects.toThrow();
+});
+
 it('never opens an address that is not a web page', () => {
   expect(labels({ kind: 'url', value: 'javascript:alert(1)', label: 'x' })).toEqual(['Copy']);
 });

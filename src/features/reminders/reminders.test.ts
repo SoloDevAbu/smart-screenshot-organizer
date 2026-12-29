@@ -30,7 +30,12 @@ beforeEach(async () => {
   await refreshReminders();
   jest.clearAllMocks();
 });
-afterEach(() => close());
+afterEach(async () => {
+  // Without reminders, no timer keeps running.
+  await db.write((tx) => tx.execAsync('DELETE FROM reminders'));
+  await refreshReminders();
+  close();
+});
 
 const add = (fireAt: number, note = '', screenshotId = 1) =>
   saveReminder(db, { id: null, screenshotId, fireAt, note });
@@ -63,6 +68,8 @@ it('does not keep a new reminder that the phone refused', async () => {
   send.mockRejectedValueOnce(new Error('refused'));
   await expect(add(SOON)).rejects.toThrow('refused');
   await refreshReminders();
+  // The phone may have taken it before it failed.
+  expect(send).toHaveBeenLastCalledWith([]);
   expect(useReminders.getState().items).toEqual([]);
 });
 
@@ -88,4 +95,16 @@ it('shows a reminder as due once its time has come', async () => {
   expect(items[0]!.fire_at).toBeGreaterThan(now);
   await new Promise((resolve) => setTimeout(resolve, 900));
   expect(useReminders.getState().now).toBeGreaterThan(items[0]!.fire_at);
+});
+
+it('tells the phone again when a reminder has passed, to make room for a later one', async () => {
+  await add(Date.now() + 200);
+  expect(send).toHaveBeenCalledTimes(1);
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it('sets a reminder that was deleted while its form was open', async () => {
+  await saveReminder(db, { id: 99, screenshotId: 2, fireAt: SOON, note: 'Again' });
+  expect(useReminders.getState().items).toMatchObject([{ screenshot_id: 2, note: 'Again' }]);
 });

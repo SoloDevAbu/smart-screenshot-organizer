@@ -32,6 +32,9 @@ enum Reminders {
     let gone = await center.pendingNotificationRequests().map(\.identifier)
       .filter { !kept.contains($0) }
     center.removePendingNotificationRequests(withIdentifiers: gone)
+    // iOS refuses requests without permission. JavaScript sends them again once it is given.
+    let status = await center.notificationSettings().authorizationStatus
+    guard status != .denied, status != .notDetermined else { return }
     // The same identifier replaces the earlier request.
     for item in upcoming { try await center.add(request(for: item)) }
   }

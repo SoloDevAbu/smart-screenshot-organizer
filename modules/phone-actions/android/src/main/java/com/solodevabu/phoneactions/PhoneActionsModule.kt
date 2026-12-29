@@ -112,12 +112,16 @@ class PhoneActionsModule : Module() {
     }
   }
 
-  /** Reads it only once. Opening the app from the list of recent apps repeats the old intent. */
+  /**
+   * Returns each tap only once. Android repeats the old intent whenever it has to start the app again,
+   * also in a new process, so the last tap is remembered on disk.
+   */
   private fun takeScreenshot(intent: Intent): Long? {
-    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
-    val id = intent.getLongExtra(Reminders.EXTRA_SCREENSHOT, 0)
-    intent.removeExtra(Reminders.EXTRA_SCREENSHOT)
-    return id.takeIf { it > 0 }
+    val tap = intent.getStringExtra(Reminders.EXTRA_TAP) ?: return null
+    val handled = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+    if (handled.getString("tap", null) == tap) return null
+    handled.edit().putString("tap", tap).apply()
+    return intent.getLongExtra(Reminders.EXTRA_SCREENSHOT, 0).takeIf { it > 0 }
   }
 
   private suspend fun access(): Map<String, Any> = mapOf(

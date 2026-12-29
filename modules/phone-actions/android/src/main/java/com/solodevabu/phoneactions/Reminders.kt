@@ -20,6 +20,8 @@ import org.json.JSONObject
  */
 internal object Reminders {
   const val EXTRA_SCREENSHOT = "com.solodevabu.phoneactions.SCREENSHOT"
+  /** Different for each notification, to recognize a tap that was handled before. */
+  const val EXTRA_TAP = "com.solodevabu.phoneactions.TAP"
   private const val CHANNEL = "reminders"
 
   /** Replaces all reminders. */
@@ -36,15 +38,18 @@ internal object Reminders {
   @Synchronized
   fun update(context: Context) {
     val now = System.currentTimeMillis()
-    var reminders = read(context)
+    val reminders = read(context)
     val due = ReminderPlan.due(reminders, now)
-    // Without permission they stay due, and appear once the person allows notifications.
-    if (due.isNotEmpty() && areNotificationsOn(context)) {
-      due.forEach { show(context, it) }
-      reminders = reminders.map { if (it in due) it.copy(isShown = true) else it }
-      write(context, reminders)
+    try {
+      // Without permission they stay due, and appear once the person allows notifications.
+      if (due.isNotEmpty() && areNotificationsOn(context)) {
+        due.forEach { show(context, it) }
+        write(context, reminders.map { if (it in due) it.copy(isShown = true) else it })
+      }
+    } finally {
+      // Also when the storage is full, or no later reminder would arrive.
+      setAlarm(context, ReminderPlan.nextTime(reminders, now))
     }
-    setAlarm(context, ReminderPlan.nextTime(reminders, now))
   }
 
   fun areNotificationsOn(context: Context): Boolean {
@@ -83,6 +88,7 @@ internal object Reminders {
   private fun show(context: Context, reminder: Reminder) {
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
       ?.putExtra(EXTRA_SCREENSHOT, reminder.screenshotId)
+      ?.putExtra(EXTRA_TAP, "${reminder.id}@${reminder.fireAt}")
       ?: return
     val notification = builder(context)
       .setContentText(reminder.text)

@@ -62,9 +62,13 @@ export const refreshReminders = coalesce(async () => {
     fireAt: fire_at,
     text: note || 'Open your screenshot',
   }));
-  // Allowing notifications also counts: Android then shows what was missed.
-  const state = JSON.stringify([list, access]);
+  // Allowing notifications also counts, because what was missed can be shown then. So does a reminder
+  // that has passed: iOS takes only the next 60, and then has room for another one.
+  const upcoming = items.filter(({ fire_at }) => fire_at > now).length;
+  const state = JSON.stringify([list, access, upcoming]);
   if (state !== lastSent) {
+    // If this fails halfway, nobody knows what the phone has.
+    lastSent = null;
     await setReminders(list);
     lastSent = state;
   }
@@ -112,12 +116,12 @@ export async function saveReminder(db: Database, input: ReminderInput): Promise<
   const note = input.note.trim().slice(0, MAX_NOTE);
   const added = await db.write(async (tx) => {
     if (id !== null) {
-      await tx.runAsync('UPDATE reminders SET fire_at = ?, note = ? WHERE id = ?', [
-        fireAt,
-        note,
-        id,
-      ]);
-      return null;
+      const { changes } = await tx.runAsync(
+        'UPDATE reminders SET fire_at = ?, note = ? WHERE id = ?',
+        [fireAt, note, id],
+      );
+      if (changes > 0) return null;
+      // It was deleted while the form was open. The person still wants to be reminded.
     }
     const { lastInsertRowId } = await tx.runAsync(
       'INSERT INTO reminders (screenshot_id, fire_at, note) VALUES (?, ?, ?)',
@@ -129,7 +133,10 @@ export async function saveReminder(db: Database, input: ReminderInput): Promise<
     await refreshReminders();
   } catch (error) {
     // The phone did not take it. Without this, trying again would add a second one.
-    if (added !== null) await remove(db, added);
+    if (added !== null) {
+      await remove(db, added);
+      void refreshReminders().catch(() => undefined);
+    }
     throw error;
   }
 }
