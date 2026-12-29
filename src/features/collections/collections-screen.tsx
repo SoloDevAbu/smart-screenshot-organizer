@@ -31,9 +31,9 @@ function Favorites() {
       accessibilityRole="button"
       accessibilityLabel={`Favorites, ${countLabel(count)}`}
       onPress={() => router.push({ pathname: '/album/[kind]', params: { kind: 'favorites' } })}
-      className="mx-5 min-h-14 flex-row items-center justify-between rounded-2xl bg-card px-4 active:opacity-80 dark:bg-card-dark"
+      className="mx-5 min-h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-card px-4 active:opacity-80 dark:bg-card-dark"
     >
-      <Text className="text-lg font-semibold text-ink dark:text-ink-dark">★ Favorites</Text>
+      <Text className="shrink text-lg font-semibold text-ink dark:text-ink-dark">★ Favorites</Text>
       <Text className="text-sm text-muted dark:text-muted-dark">{count.toLocaleString('en')}</Text>
     </Pressable>
   );

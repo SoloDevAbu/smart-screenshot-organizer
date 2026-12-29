@@ -51,10 +51,10 @@ export function Sheet({
           className="shrink gap-2 rounded-t-3xl bg-surface px-5 pt-3 dark:bg-surface-dark"
           style={{ maxHeight: height * 0.75, paddingBottom: insets.bottom + 16 }}
         >
-          <View className="flex-row items-center justify-between gap-4">
+          <View className="flex-row flex-wrap items-center justify-between gap-x-4">
             <Text
               accessibilityRole="header"
-              numberOfLines={1}
+              numberOfLines={2}
               className="shrink text-xl font-bold text-ink dark:text-ink-dark"
             >
               {title}
