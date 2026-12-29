@@ -7,6 +7,7 @@ name: A reminder arrives while the app is closed, and opens its screenshot
     visible: { id: screenshot-tile }
     timeout: 60000
 - tapOn: { id: screenshot-tile, index: 0 }
+- runFlow: ../steps/wait-for-text.yaml
 - scrollUntilVisible:
     element: { id: add-reminder }
     timeout: 60000
@@ -64,6 +65,7 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - extendedWaitUntil:
     visible: { id: screenshot-preview }
     timeout: 60000
+- runFlow: ../steps/wait-for-text.yaml
 # Slow drags. Right after a start, a normal scroll sometimes runs past the reminder to the end.
 - repeat:
     times: 10

@@ -7,9 +7,10 @@ name: Things found in a screenshot open in other apps
     timeout: 60000
 # The chat, which has a link and a phone number.
 - tapOn: { id: screenshot-tile, index: 2 }
+- runFlow: steps/wait-for-text.yaml
 - scrollUntilVisible:
     element: 'Message: .*7788'
-    timeout: 150000
+    timeout: 60000
 - takeScreenshot: actions-chat
 - assertVisible: 'Open: .*harbour-kitchen.*'
 - tapOn: 'Copy: .*7788'
@@ -36,9 +37,10 @@ name: Things found in a screenshot open in other apps
 
 # The payment, which has a date.
 - tapOn: { id: screenshot-tile, index: 0 }
+- runFlow: steps/wait-for-text.yaml
 - scrollUntilVisible:
     element: 'Add to calendar: .*'
-    timeout: 150000
+    timeout: 60000
 - tapOn: 'Add to calendar: .*'
 - runFlow:
     when: { platform: iOS }
