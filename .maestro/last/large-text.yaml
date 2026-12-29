@@ -84,8 +84,13 @@ name: Pictures of the screens with the largest text
 - tapOn: { id: save-reminder }
 - tapOn: { text: Allow, optional: true }
 - extendedWaitUntil:
-    visible: { id: reminder-upcoming }
+    notVisible: { id: save-reminder }
     timeout: 20000
+# The new reminder is above the button that was tapped.
+- scrollUntilVisible:
+    element: { id: reminder-upcoming }
+    direction: UP
+    timeout: 60000
 - takeScreenshot: large-text-reminder-card
 - openLink: screenshotorganizer://reminders
 - tapOn: { text: Open, optional: true }
