@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -8,6 +8,10 @@ import { AppState, useColorScheme } from 'react-native';
 
 import { Body, Button, Page } from '@/components/ui';
 import { useDatabaseStatus } from '@/features/startup/database-status';
+
+// What shows for a moment while a screen opens. The default is light, also in dark mode.
+const LIGHT = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: '#FFFFFF' } };
+const DARK = { ...DarkTheme, colors: { ...DarkTheme.colors, background: '#111318' } };
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -44,7 +48,7 @@ export default function RootLayout() {
     );
   }
   return (
-    <>
+    <ThemeProvider value={isDark ? DARK : LIGHT}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen
@@ -58,6 +62,6 @@ export default function RootLayout() {
         />
         <Stack.Screen name="viewer/[id]" options={{ animation: 'fade' }} />
       </Stack>
-    </>
+    </ThemeProvider>
   );
 }

@@ -36,6 +36,8 @@ adb shell dumpsys meminfo "$APP_ID" | tee "$RESULTS/memory.txt" | grep -E 'TOTAL
 adb logcat -d > "$RESULTS/logcat.txt"
 if grep -E 'FATAL EXCEPTION|SQLITE_CORRUPT' "$RESULTS/logcat.txt"; then exit 1; fi
 
+scripts/ci/accessibility-android.sh
+
 # Move a screenshot into the vault, and look for it in everything the app has stored.
 run_last_flow() {
   local flow=$1

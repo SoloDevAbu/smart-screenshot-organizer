@@ -55,6 +55,15 @@ run_with_driver() {
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
+step "Taking pictures with the largest text, in dark mode"
+xcrun simctl ui "$device" appearance dark
+xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+# The flow before this one leaves the vault open, which locks as soon as another screen opens.
+for screen in library: search:search collections:collections settings:settings detail:screenshot/2; do
+  limit 60 xcrun simctl openurl "$device" "screenshotorganizer://${screen#*:}" || true
+  sleep 6
+  xcrun simctl io "$device" screenshot "$RESULTS/large-text-${screen%%:*}.png" || true
+done
 log_images
 check_viewer_image
 step "Looking for the moved screenshot in the app's files"
