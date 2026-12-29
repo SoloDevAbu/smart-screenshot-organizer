@@ -39,11 +39,14 @@ trap 'kill $face_pid 2> /dev/null || true' EXIT
 step "Running the flows"
 run_flows() {
   limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-    --debug-output "$RESULTS/maestro" .maestro 2>&1 | tee "$RESULTS/flows.txt"
+    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
 }
 # Without its driver Maestro has not run any flow yet.
-run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
-  step "The test driver did not start. Trying again" && run_flows; } || {
+run_with_driver() {
+  run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
+    step "The test driver did not start. Trying again" && run_flows "$1"; }
+}
+{ run_with_driver .maestro && run_with_driver .maestro/last/move-to-vault.yaml; } || {
   step "Failed"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
@@ -57,3 +60,6 @@ run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
 }
 log_images
 check_viewer_image
+step "Looking for the moved screenshot in the app's files"
+node scripts/ci/check-vault-data.mjs \
+  "$(xcrun simctl get_app_container "$device" "$APP_ID" data)" "$MOVED_IMAGE"

@@ -74,3 +74,24 @@ sleep 5
 adb shell dumpsys meminfo "$APP_ID" | tee "$RESULTS/memory.txt" | grep -E 'TOTAL PSS|Native Heap|Java Heap' || true
 adb logcat -d > "$RESULTS/logcat.txt"
 if grep -E 'FATAL EXCEPTION|SQLITE_CORRUPT' "$RESULTS/logcat.txt"; then exit 1; fi
+
+# Move a screenshot into the vault, and look for it in everything the app has stored.
+run_last_flow() {
+  local flow=$1
+  shift
+  maestro test --no-ansi --test-output-dir "$RESULTS/$flow" --debug-output "$RESULTS/$flow" "$@" \
+    ".maestro/last/$flow.yaml"
+}
+run_last_flow move-to-vault
+code=$(grep -rhoE 'Recovery code [0-9A-Z-]{34}' "$RESULTS/move-to-vault" | tail -1 | cut -d ' ' -f 3)
+[ -n "$code" ] || { echo "::error::The recovery code is not in the log"; exit 1; }
+adb root > /dev/null
+timeout 60 adb wait-for-device
+mkdir -p build/app-data
+adb exec-out tar -c -C /data/data "$APP_ID" 2> /dev/null | tar -x -C build/app-data
+node scripts/ci/check-vault-data.mjs build/app-data "$MOVED_IMAGE"
+
+# Removing the screen lock destroys the key on the phone. The recovery code must open the vault.
+adb shell locksettings clear --old 1379
+adb shell locksettings set-pin 1379
+run_last_flow recover-vault -e "CODE=$code"

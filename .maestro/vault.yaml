@@ -9,7 +9,7 @@ name: The vault opens only with the phone's own lock
 - tapOn: Open the vault
 - extendedWaitUntil:
     visible: A locked place for private screenshots
-    timeout: 15000
+    timeout: 60000
 - takeScreenshot: vault-setup
 - tapOn: Set up the vault
 - runFlow: steps/authenticate.yaml

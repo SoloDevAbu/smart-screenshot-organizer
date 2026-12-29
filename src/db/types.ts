@@ -16,6 +16,11 @@ export interface Writer extends Reader {
  */
 export interface Database extends Reader {
   write<T>(task: (tx: Writer) => Promise<T>): Promise<T>;
+  /**
+   * Moves everything out of the write-ahead log and cuts it to nothing, so that text deleted before
+   * is in no file of the database any more.
+   */
+  emptyLog(): Promise<void>;
 }
 
 export const CATEGORIES = [

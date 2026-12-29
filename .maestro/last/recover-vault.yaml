@@ -1,0 +1,24 @@
+appId: com.solodevabu.screenshotorganizer
+name: The recovery code opens the vault after the screen lock was removed
+---
+# Android only: removing the screen lock destroys the vault's key there. The script does that, sets
+# the PIN again, and passes the code from move-to-vault.yaml as CODE.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: Collections
+    timeout: 60000
+- tapOn: Collections
+- tapOn: Open the vault
+- tapOn: Unlock
+- extendedWaitUntil:
+    visible: Enter your recovery code
+    timeout: 15000
+- tapOn: { id: recovery-code-input }
+- inputText: ${CODE}
+- hideKeyboard
+- tapOn: Open the vault
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: { id: vault-item }
+    timeout: 30000

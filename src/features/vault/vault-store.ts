@@ -62,7 +62,7 @@ export function errorCode(error: unknown): string | undefined {
   return error instanceof Error ? (error as Error & { code?: string }).code : undefined;
 }
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   if (!(error instanceof Error)) return 'Something went wrong';
   // Expo puts the name of the native function in front of the reason.
   return error.message.split('Caused by: ').at(-1) ?? error.message;

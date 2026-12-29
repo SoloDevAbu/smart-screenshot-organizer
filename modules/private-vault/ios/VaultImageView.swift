@@ -6,6 +6,9 @@ final class VaultImageView: ExpoView {
   var itemId = ""
   var isFull = false
 
+  /// Clips the picture. React Native masks an image view that is directly inside its own view to the
+  /// size it has at first, which is nothing, so the picture would stay invisible.
+  private let frameView = UIView()
   private let image = UIImageView()
   private var work: Operation?
   private var loaded: (id: String, isFull: Bool)?
@@ -16,9 +19,9 @@ final class VaultImageView: ExpoView {
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
-    clipsToBounds = true
-    image.clipsToBounds = true
-    addSubview(image)
+    frameView.clipsToBounds = true
+    frameView.addSubview(image)
+    addSubview(frameView)
     NotificationCenter.default.addObserver(
       self, selector: #selector(vaultDidLock), name: VaultSession.didLock, object: nil)
   }
@@ -29,7 +32,8 @@ final class VaultImageView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    image.frame = bounds
+    frameView.frame = bounds
+    image.frame = frameView.bounds
   }
 
   func update() {

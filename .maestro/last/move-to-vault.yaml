@@ -1,0 +1,60 @@
+appId: com.solodevabu.screenshotorganizer
+name: A screenshot moves into the vault and leaves the photo library
+---
+# Runs after the other flows, because it deletes a photo. The scripts then look for it on the disk.
+- runFlow: ../steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+
+# Without a vault, the button leads to its setup.
+- tapOn: { id: screenshot-tile, index: 0 }
+- scrollUntilVisible:
+    element: (?s).*Corner Bookshop.*
+    timeout: 150000
+- scrollUntilVisible:
+    element: { id: move-to-vault }
+# To the end of the page, because the button can still be behind the system's own buttons.
+- scroll
+- takeScreenshot: vault-move
+- tapOn: { id: move-to-vault }
+- extendedWaitUntil:
+    visible: Set up the vault
+    timeout: 20000
+- tapOn: Set up the vault
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: { id: recovery-code }
+    timeout: 30000
+# The Android script needs the code afterwards, and reads it from this line in the log.
+- copyTextFrom: { id: recovery-code }
+- evalScript: ${console.log('Recovery code ' + maestro.copiedText)}
+- tapOn: I saved the code
+- assertVisible: The vault is empty
+- tapOn: Close
+
+- tapOn: { id: move-to-vault }
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: Allow|Delete
+    timeout: 30000
+- tapOn: Allow|Delete
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 30000
+- tapOn: Collections
+- tapOn: Open the vault
+- tapOn: Unlock
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: { id: vault-item }
+    timeout: 30000
+
+# Android gives no screenshots of the vault.
+- tapOn: { id: vault-item }
+- assertVisible: { id: vault-picture }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - waitForAnimationToEnd
+      - takeScreenshot: vault-picture

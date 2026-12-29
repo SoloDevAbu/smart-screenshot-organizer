@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 public class PrivateVaultModule: Module {
   /// Runs one thing at a time. Waiting for Face ID here does not hold up the rest of the app.
   private let queue = DispatchQueue(label: "private-vault", qos: .userInitiated)
+  /// For quick answers. Expo's own queue is shared by all modules, so listing a large photo library
+  /// there would hold up the vault's first screen, and locking it.
+  private let quickQueue = DispatchQueue(label: "private-vault-quick", qos: .userInitiated)
   private var picker: FilePicker?
   private var lockObserver: NSObjectProtocol?
   /// Copies whose originals may still be there, so taking them back loses nothing. Only for `queue`.
@@ -55,7 +58,7 @@ public class PrivateVaultModule: Module {
         "isOpen": VaultSession.isOpen,
         "canAuthenticate": DeviceKey.canAuthenticate,
       ]
-    }
+    }.runOnQueue(quickQueue)
 
     AsyncFunction("create") { (reason: String) -> String in
       let store = try Self.store()
@@ -80,7 +83,7 @@ public class PrivateVaultModule: Module {
       try VaultSession.open(key, ticket)
     }.runOnQueue(queue)
 
-    AsyncFunction("lock") { VaultSession.lock() }
+    AsyncFunction("lock") { VaultSession.lock() }.runOnQueue(quickQueue)
 
     AsyncFunction("getRecoveryCode") { () -> String in
       try VaultFormat.readRecoveryCode(
