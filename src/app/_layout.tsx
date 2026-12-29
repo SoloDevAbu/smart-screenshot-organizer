@@ -47,19 +47,18 @@ export default function RootLayout() {
       </Page>
     );
   }
+  const withHeader = {
+    headerShown: true,
+    headerBackTitle: 'Back',
+    headerTintColor: isDark ? '#F3F4F6' : '#111827',
+    headerStyle: { backgroundColor: isDark ? '#111318' : '#FFFFFF' },
+  };
   return (
     <ThemeProvider value={isDark ? DARK : LIGHT}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen
-          name="screenshot/[id]"
-          options={{
-            headerShown: true,
-            headerBackTitle: 'Back',
-            headerTintColor: isDark ? '#F3F4F6' : '#111827',
-            headerStyle: { backgroundColor: isDark ? '#111318' : '#FFFFFF' },
-          }}
-        />
+        <Stack.Screen name="screenshot/[id]" options={withHeader} />
+        <Stack.Screen name="album/[kind]" options={withHeader} />
         <Stack.Screen name="viewer/[id]" options={{ animation: 'fade' }} />
       </Stack>
     </ThemeProvider>

@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LinkButton } from '@/components/link-button';
 import { Body } from '@/components/ui';
 import { VaultImage } from '@vault';
 
 import { confirmDelete, confirmMoveOut } from './vault-actions';
 import { describeItem } from './vault-grid';
 import { useVault } from './vault-store';
-import { Bar, LinkButton, VaultErrorText } from './vault-ui';
+import { Bar, VaultErrorText } from './vault-ui';
 
 const ZOOM = 2.5;
 

@@ -23,6 +23,16 @@ name: Pictures of the screens with the largest text
 - takeScreenshot: large-text-typed
 - pressKey: Enter
 - tapOn: Collections
+- tapOn: { id: new-collection }
+- extendedWaitUntil:
+    visible: { id: group-name }
+    timeout: 20000
+- inputText: Trips
+- takeScreenshot: large-text-name
+- pressKey: Enter
+- scrollUntilVisible:
+    element: { id: collection }
+- takeScreenshot: large-text-collection
 - scrollUntilVisible:
     element: Open the vault
 - takeScreenshot: large-text-collections
