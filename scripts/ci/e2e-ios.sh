@@ -39,12 +39,40 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" 
 xcrun simctl spawn "$device" "$PWD/build/show-face" > "$RESULTS/faces.txt" 2>&1 &
 face_pid=$!
 trap 'kill $face_pid 2> /dev/null || true' EXIT
-step "Experiment, quiet"
-limit 900 maestro --device "$device" test --no-ansi --debug-output "$RESULTS/m1" .maestro/experiment.yaml 2>&1 | tail -5 || true
-step "Experiment, busy Mac"
-for _ in 1 2 3; do yes > /dev/null & busy="${busy:-} $!"; done
-limit 1100 maestro --device "$device" test --no-ansi --debug-output "$RESULTS/m2" .maestro/experiment.yaml 2>&1 | tail -5 || true
-kill $busy
-step "What the app received"
-xcrun simctl spawn "$device" log show --last 60m --style compact --predicate \
-  'process == "ScreenshotOrganizer" AND eventMessage CONTAINS "TYPED"' | cut -c1-260
+step "Running the flows"
+run_flows() {
+  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
+}
+# Without its driver Maestro has not run any flow yet.
+run_with_driver() {
+  run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
+    step "The test driver did not start. Trying again" && run_flows "$1"; }
+}
+{ run_with_driver .maestro && run_with_driver .maestro/last/move-to-vault.yaml; } || {
+  step "Failed"
+  cat "$RESULTS/faces.txt"
+  xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
+  log_images
+  find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
+  xcrun simctl spawn "$device" log show --last 5m --predicate \
+    'process == "ScreenshotOrganizer" AND subsystem != "com.apple.dt.xctest"' > "$RESULTS/log.txt" || true
+  tail -150 "$RESULTS/log.txt" | cut -c1-300
+  # Maestro also reports a slow start as a crash. A real one leaves a report.
+  cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
+    head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
+  # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
+  # itself reported.
+  step "Taps, photo permission and the app's own errors"
+  find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping' {} + | cut -c1-200 || true
+  xcrun simctl spawn "$device" log show --last 20m --predicate \
+    'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
+  xcrun simctl spawn "$device" log show --last 20m --predicate \
+    'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
+  exit 1
+}
+log_images
+check_viewer_image
+step "Looking for the moved screenshot in the app's files"
+node scripts/ci/check-vault-data.mjs \
+  "$(xcrun simctl get_app_container "$device" "$APP_ID" data)" "$MOVED_IMAGE"
