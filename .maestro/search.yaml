@@ -1,11 +1,8 @@
 appId: com.solodevabu.screenshotorganizer
 name: Search understands words and filters
 ---
-- stopApp
-# Without access to photos, so that the results do not depend on today's date.
-- launchApp:
-    clearState: true
-    permissions: { all: unset }
+# Without photos, the results do not depend on today's date.
+- runFlow: steps/start-without-photos.yaml
 - extendedWaitUntil:
     visible: Library
     timeout: 60000

@@ -1,0 +1,11 @@
+appId: com.solodevabu.screenshotorganizer
+name: Start the app as if it was just installed, without access to photos
+---
+# Android removes the app's window up to a second after its data is cleared. That also ends an app
+# that has been opened again by then, and nothing restarts it.
+- clearState
+- evalScript: ${var end = Date.now() + 2000; while (Date.now() < end) {}}
+- launchApp:
+    permissions: { all: unset }
+# On a busy Mac, the app is not running yet at this point, which Maestro reports as a crash.
+- evalScript: ${var end = Date.now() + 3000; while (Date.now() < end) {}}

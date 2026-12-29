@@ -1,15 +1,15 @@
 appId: com.solodevabu.screenshotorganizer
 name: Photo access brings in the screenshots and their text
 ---
-- stopApp
-- launchApp:
-    clearState: true
-    permissions: { all: unset }
+- runFlow: steps/start-without-photos.yaml
 - extendedWaitUntil:
     visible: Bring in your screenshots
     timeout: 60000
 - takeScreenshot: library-question
 - tapOn: { id: ask-for-access }
+- extendedWaitUntil:
+    visible: Allow all|Allow Full Access
+    timeout: 60000
 - tapOn: Allow all|Allow Full Access
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
@@ -40,8 +40,12 @@ name: Photo access brings in the screenshots and their text
     element: { id: screenshot-preview }
     direction: UP
     visibilityPercentage: 60
+# To the top of the page, because the middle of the image can still be behind the header.
+- swipe: { direction: DOWN }
 - tapOn: { id: screenshot-preview }
-- assertVisible: { id: close-viewer }
+- extendedWaitUntil:
+    visible: { id: close-viewer }
+    timeout: 20000
 - extendedWaitUntil:
     visible: { id: viewer-image }
     timeout: 120000

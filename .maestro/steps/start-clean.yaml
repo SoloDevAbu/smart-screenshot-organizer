@@ -6,3 +6,5 @@ name: Start the app as if it was just installed
 - stopApp
 - launchApp:
     clearState: true
+# On a busy Mac, the app is not running yet at this point, which Maestro reports as a crash.
+- evalScript: ${var end = Date.now() + 3000; while (Date.now() < end) {}}

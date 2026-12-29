@@ -45,7 +45,9 @@ run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
   xcrun simctl spawn "$device" log show --last 5m --predicate 'process == "ScreenshotOrganizer"' > "$RESULTS/log.txt" || true
   tail -60 "$RESULTS/log.txt"
-  cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null || true
+  # Maestro also reports a slow start as a crash. A real one leaves a report.
+  cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
+    head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
   exit 1
 }
 log_images
