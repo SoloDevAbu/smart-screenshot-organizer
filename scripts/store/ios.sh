@@ -25,7 +25,7 @@ take() (
   # These are pictures, not tests, so a second try is fine: once the test driver died on the iPad.
   run_with_driver scripts/store/flow.yaml || {
     step "What the test tool did last, and its driver's last words"
-    find "$RESULTS/maestro" -name maestro.log -exec grep -vE 'viewHierarchy|deviceInfo' {} + |
+    find "$RESULTS/maestro" -name maestro.log -exec grep -vE 'viewHierarchy|deviceInfo|metadata' {} + |
       tail -60 | cut -c1-300
     find "$RESULTS/maestro" -name 'xctest_runner*.log' -exec tail -60 {} + | cut -c1-300
     xcrun simctl io "$device" screenshot "$RESULTS/at-failure.png" || true

@@ -12,6 +12,13 @@ name: Put two screenshots into a new collection
 - tapOn: { id: select-collections }
 - tapOn: { id: group-name }
 - inputText: ${NAME}
+# As in .maestro/steps/type-search.yaml: on a busy Mac, typing once stopped after the first letter.
+- runFlow:
+    when:
+      notVisible: { id: group-name, text: '${NAME}' }
+    commands:
+      - eraseText
+      - inputText: ${NAME}
 - tapOn: { id: add-group }
 - extendedWaitUntil:
     visible: ${NAME}
