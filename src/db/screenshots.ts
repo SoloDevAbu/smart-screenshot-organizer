@@ -11,10 +11,15 @@ export const LIST_COLUMNS = `s.id, s.asset_id, s.uri, s.taken_at, s.modified_at,
 /** Which version of which image a row stands for now. Changes when it has to be read again. */
 const STAMP = `modified_at || '@' || COALESCE(asset_id, '')`;
 
+/** Without access to photos, the app can only show what other apps shared with it. */
+export type Shown = 'all' | 'imported';
+export const isShown = (shown: Shown) =>
+  shown === 'all' ? 'is_available = 1' : 'is_available = 1 AND asset_id IS NULL';
+
 /** Every screenshot that has not been read, the newest first. */
-export async function listPending(db: Reader): Promise<QueueItem[]> {
+export async function listPending(db: Reader, shown: Shown = 'all'): Promise<QueueItem[]> {
   return db.getAllAsync<QueueItem>(
-    `SELECT id, ${STAMP} AS stamp, uri FROM screenshots WHERE status = 0 AND is_available = 1
+    `SELECT id, ${STAMP} AS stamp, uri FROM screenshots WHERE status = 0 AND ${isShown(shown)}
      ORDER BY taken_at DESC, id DESC`,
     [],
   );
@@ -65,11 +70,6 @@ export async function countScreenshots(db: Database): Promise<number> {
   );
   return row?.n ?? 0;
 }
-
-/** Without access to photos, the app can only show what other apps shared with it. */
-export type Shown = 'all' | 'imported';
-const isShown = (shown: Shown) =>
-  shown === 'all' ? 'is_available = 1' : 'is_available = 1 AND asset_id IS NULL';
 
 /** Newest first. Pass the last item of the previous page to get the next one. */
 export async function listScreenshots(

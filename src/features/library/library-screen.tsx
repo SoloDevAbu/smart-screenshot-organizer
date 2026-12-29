@@ -9,9 +9,9 @@ import { useIndexProgress } from '@/features/indexing/progress';
 import { SelectionBar } from '@/features/selection/selection-bar';
 import { useSelection } from '@/features/selection/use-selection';
 
+import { canSeePhotos } from './access';
 import {
   askForAccess,
-  canSeePhotos,
   changeSelection,
   getShown,
   loadMore,
@@ -65,7 +65,7 @@ function Header({ onSelect }: { onSelect: () => void }) {
           </Text>
           {isEmpty ? null : <LinkButton label="Select" onPress={onSelect} />}
         </View>
-        {remaining > 0 && canSeePhotos(access) ? (
+        {remaining > 0 ? (
           <Text className="text-sm text-muted dark:text-muted-dark">
             Reading text, {remaining.toLocaleString('en')} to go. You can keep using the app.
           </Text>

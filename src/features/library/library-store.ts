@@ -13,7 +13,13 @@ import { indexNewScreenshots } from '@/features/indexing/catch-up';
 import { coalesce } from '@/lib/coalesce';
 import { createLock } from '@/lib/lock';
 
-import { choosePhotos, getPhotoAccess, requestPhotoAccess, type PhotoAccess } from './access';
+import {
+  canSeePhotos,
+  choosePhotos,
+  getPhotoAccess,
+  requestPhotoAccess,
+  type PhotoAccess,
+} from './access';
 
 const PAGE = 120;
 const URI_PREFIX = Platform.OS === 'ios' ? 'ph://' : 'content://media/external/images/media/';
@@ -36,8 +42,6 @@ export const useLibrary = create<Library>(() => ({
   isReady: false,
   hasFailed: false,
 }));
-
-export const canSeePhotos = (access: PhotoAccess | null) => access !== 'ask' && access !== 'off';
 
 /** What the library shows with the present access to photos. */
 export const getShown = (): Shown =>
@@ -126,8 +130,9 @@ export const refreshLibrary = coalesce(async () => {
     }
     const needsIndexing = await sync(db, access);
     useLibrary.setState({ isReady: true, hasFailed: problem !== null });
-    // Not awaited: reading can take long. The next start continues after a problem.
-    if (needsIndexing) indexNewScreenshots(db).catch(() => undefined);
+    // Without access, the photos were not in line. Not awaited: reading can take long. The next start continues after a problem.
+    if (needsIndexing || (before.access !== null && !isSameView))
+      indexNewScreenshots(db).catch(() => undefined);
   } catch {
     useLibrary.setState({ isReady: true, hasFailed: true });
   }
