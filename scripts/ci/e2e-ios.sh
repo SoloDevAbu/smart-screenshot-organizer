@@ -62,6 +62,13 @@ report_failure() {
   exit 1
 }
 run_with_driver .maestro || report_failure
+# The form for a new event, which .maestro/quick-actions.yaml opens at its end.
+if ! xcrun simctl spawn "$device" log show --last 20m --predicate \
+  'process == "ScreenshotOrganizer" AND eventMessage CONTAINS "UIHostedScene-com.apple.calendar.EventKitUIRemoteUIExtension"' |
+  grep 'ScreenshotOrganizer: (.*EventKitUIRemoteUIExtension' > /dev/null; then
+  echo "::error::The calendar form did not open"
+  report_failure
+fi
 run_with_driver .maestro/last/reminders.yaml || report_failure
 run_with_driver .maestro/last/move-to-vault.yaml || report_failure
 step "Installing the app over itself, as an update does"
