@@ -22,7 +22,7 @@ export function LinkButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-12 justify-center active:opacity-60 ${disabled ? 'opacity-40' : ''}`}
+      className={`min-h-12 min-w-12 justify-center active:opacity-60 ${disabled ? 'opacity-40' : ''}`}
     >
       <Text className={`text-base font-semibold ${color}`}>{label}</Text>
     </Pressable>
