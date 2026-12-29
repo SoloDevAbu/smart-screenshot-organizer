@@ -26,15 +26,6 @@ show_faces() {
 trap stop_faces EXIT
 show_faces
 step "Running the flows"
-run_flows() {
-  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
-}
-# Without its driver Maestro has not run any flow yet.
-run_with_driver() {
-  run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
-    step "The test driver did not start. Trying again" && run_flows "$1"; }
-}
 report_failure() {
   step "Failed"
   cat "$RESULTS/faces.txt"
