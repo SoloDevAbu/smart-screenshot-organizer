@@ -13,7 +13,7 @@ twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
 # started. The app says so and tries again, but the flows would fail. So this waits until the app has
 # read every test image once. Usually that takes seconds.
 wait_for_photos() {
-  local goal database start=$SECONDS finished=0 waiting=0 given_up=0
+  local goal database start=$SECONDS finished=0 waiting=0 given_up=0 said=0
   goal=$(find .maestro/media -name '*.png' | wc -l)
   database="$(xcrun simctl get_app_container "$device" "$APP_ID" data)/Library/Application Support/database/organizer.db"
   xcrun simctl privacy "$device" grant photos "$APP_ID"
@@ -24,6 +24,10 @@ wait_for_photos() {
       return 1
     fi
     sleep 2
+    if [ $((SECONDS - start)) -ge $((said + 60)) ]; then
+      said=$((SECONDS - start))
+      echo "${said}s: $finished read, $waiting waiting, $given_up given up, load$(uptime | sed 's/.*averages*://')"
+    fi
     # Asking for a file that is not there yet would create it.
     [ -f "$database" ] || continue
     IFS='|' read -r finished waiting given_up < <(/usr/bin/sqlite3 -readonly -cmd '.timeout 5000' "$database" \
@@ -43,11 +47,16 @@ wait_for_photos() {
 }
 # What the system's own photo service did meanwhile.
 photos_log() {
-  step "What Photos was doing"
-  uptime
+  step "What the Mac and Photos were doing"
+  ps -Aro %cpu,time,comm | head -15 | cut -c1-200
+  xcrun simctl io "$device" screenshot "$RESULTS/photos.png" || true
+  log_images
   xcrun simctl spawn "$device" log show --last 20m --style compact --predicate \
-    'process IN {"assetsd", "photolibraryd"} AND messageType IN {"error", "fault"}' |
-    cut -c1-300 | tail -60 || true
+    'process == "assetsd" OR (process == "ScreenshotOrganizer" AND subsystem IN {"com.apple.photos.backend", "com.facebook.react.log"})' \
+    > "$RESULTS/photos.txt" || true
+  grep -cE . "$RESULTS/photos.txt" || true
+  grep -E ' (E|F|Er|Fa) ' "$RESULTS/photos.txt" | cut -c1-300 | tail -40 || true
+  tail -40 "$RESULTS/photos.txt" | cut -c1-300
 }
 step "Waiting for Photos"
 wait_for_photos || { photos_log; exit 1; }
