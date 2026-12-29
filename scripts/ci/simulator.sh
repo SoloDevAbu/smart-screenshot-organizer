@@ -9,8 +9,8 @@ start_simulator() {
   limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
   # Photos otherwise looks for faces and moments in the test images. That took more than two of the
   # Mac's three processors for minutes, and Photos then answered no app and taps came late.
-  xcrun simctl boot "$device" --disabled-job=com.apple.mediaanalysisd \
-    --disabled-job=com.apple.photoanalysisd
+  xcrun simctl boot "$device" --disabledJob=com.apple.mediaanalysisd \
+    --disabledJob=com.apple.photoanalysisd
   # It prints its progress several times a second.
   limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
 }
