@@ -29,6 +29,8 @@ jobs:
     outputs:
       android_hash: ${{ steps.fingerprint.outputs.android }}
       kotlin_changed: ${{ steps.kotlin_passed.outputs.cache-hit != 'true' }}
+      update_key: ${{ steps.update_key.outputs.key }}
+      update_changed: ${{ steps.update_passed.outputs.cache-hit != 'true' }}
       ios_key: ${{ steps.ios_key.outputs.key }}
       ios_changed: ${{ steps.ios_passed.outputs.cache-hit != 'true' }}
     steps:
@@ -47,6 +49,17 @@ jobs:
           APP: ${{ steps.fingerprint.outputs.ios }}
           TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/simulator.sh', 'scripts/ci/e2e-ios.sh', 'scripts/ci/show-face.c', 'scripts/ci/check-vault-data.mjs') }}
         run: echo "key=ios-passed-$APP-$TESTS" >> "$GITHUB_OUTPUT"
+      # What decides whether an update keeps everything.
+      - id: update_key
+        env:
+          HASH: ${{ hashFiles('src/db/*.ts', '!src/db/*.test.ts', 'modules/**', 'src/features/vault/**', 'src/features/indexing/**', 'plugins/**', 'package-lock.json', 'app.json', '.maestro/**', 'scripts/ci/*.sh', 'scripts/ci/oldest-version.txt') }}
+        run: echo "key=update-passed-$HASH" >> "$GITHUB_OUTPUT"
+      - id: update_passed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/passed/update-passed
+          key: ${{ steps.update_key.outputs.key }}
+          lookup-only: true
       # Pull requests skip slow native jobs when the same native code has already passed them.
       - id: kotlin_passed
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -344,11 +357,89 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Updates an older version that has content. Pull requests skip this when nothing that matters for
+  # it has changed since it last passed.
+  update:
+    name: Android update
+    needs: [checks, android]
+    if: github.event_name != 'pull_request' || needs.checks.outputs.update_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      # The oldest version whose content must survive. Once the app is in the stores, this is the
+      # first published one. Never move it forward to get this job to pass.
+      # It must be part of this branch's own history: GitHub also serves commits of forks by their
+      # id, and the app that is built from it here is kept in the cache.
+      - id: version
+        run: |
+          commit=$(cat scripts/ci/oldest-version.txt)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$commit" HEAD
+          mkdir -p build/old
+          git archive "$commit" | tar -x -C build/old
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: old
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/old/build/app.apk
+          key: android-old-app-${{ steps.version.outputs.commit }}
+      - if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('build/old/package-lock.json', 'build/old/modules/*/android/build.gradle') }}
+          restore-keys: gradle-
+      - if: steps.old.outputs.cache-hit != 'true'
+        working-directory: build/old
+        run: npm ci --no-audit --no-fund && scripts/ci/build-android.sh
+      - if: steps.old.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/old/build/app.apk
+          key: android-old-app-${{ steps.version.outputs.commit }}
+      - id: fingerprint
+        run: |
+          # Out of the way: this folder must hold only one app when the code is bundled.
+          mv build/old "$RUNNER_TEMP/old"
+          native=$(node scripts/ci/fingerprint.js android)
+          images=$(scripts/ci/bundle-android.sh)
+          echo "hash=$native-$images" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/android
+          key: android-app-${{ steps.fingerprint.outputs.hash }}
+          fail-on-cache-miss: true
+      - run: scripts/ci/repack.sh android
+      - timeout-minutes: 20
+        run: scripts/ci/update-android.sh build/app.apk "$RUNNER_TEMP/old"
+      - run: mkdir -p build/passed && touch build/passed/update-passed
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/passed/update-passed
+          key: ${{ needs.checks.outputs.update_key }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-results
+          path: build/results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The only check that branch protection has to require.
   passed:
     name: All checks passed
     if: always()
-    needs: [checks, security, codeql, codeql-kotlin, android, ios, size, scale, scale-ios]
+    needs: [checks, security, codeql, codeql-kotlin, android, ios, size, scale, scale-ios, update]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -356,14 +447,16 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           IS_PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           IOS_CHANGED: ${{ needs.checks.outputs.ios_changed }}
+          UPDATE_CHANGED: ${{ needs.checks.outputs.update_changed }}
           KOTLIN_CHANGED: ${{ needs.checks.outputs.kotlin_changed }}
         run: |
           echo "$RESULTS" | jq -e --argjson pr "$IS_PULL_REQUEST" --arg ios "$IOS_CHANGED" \
-            --arg kotlin "$KOTLIN_CHANGED" '
+            --arg kotlin "$KOTLIN_CHANGED" --arg update "$UPDATE_CHANGED" '
             to_entries | map(select(
               .value.result != "success" and
               (((.key == "scale" or .key == "scale-ios") and .value.result == "skipped") | not) and
               ((.value.result == "skipped" and $pr and
                 (.key == "size" or (.key == "ios" and $ios == "false") or
+                  (.key == "update" and $update == "false") or
                   (.key == "codeql-kotlin" and $kotlin == "false"))) | not)
             ) | "\(.key): \(.value.result)") | if length > 0 then (., halt_error) else "ok" end'
