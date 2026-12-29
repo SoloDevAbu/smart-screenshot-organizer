@@ -1,0 +1,33 @@
+appId: com.solodevabu.screenshotorganizer
+name: Pictures of the screens with the largest text
+---
+# iPhone only, after the script has chosen the largest text and dark mode. On Android,
+# scripts/ci/accessibility-android.sh does this and more.
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: { id: screenshot-tile }
+          timeout: 60000
+- takeScreenshot: large-text-library
+- tapOn: Search
+- assertVisible: { id: search-field }
+- takeScreenshot: large-text-search
+- tapOn: Collections
+- scrollUntilVisible:
+    element: Open the vault
+- takeScreenshot: large-text-collections
+- tapOn: Settings
+- assertVisible: Everything stays on this phone
+- takeScreenshot: large-text-settings
+- tapOn: Library
+- tapOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: { id: screenshot-preview }
+    timeout: 20000
+- scrollUntilVisible:
+    element: 'Category: .*'
+    timeout: 60000
+- takeScreenshot: large-text-detail
