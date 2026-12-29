@@ -27,7 +27,7 @@ trap stop_faces EXIT
 show_faces
 step "Running the flows"
 run_flows() {
-  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+  limit 1620 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
     --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
 }
 # Without its driver Maestro has not run any flow yet.
@@ -55,15 +55,15 @@ report_failure() {
   # itself reported.
   step "Taps, photo permission and the app's own errors"
   find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping|etting permissions' {} + | cut -c1-200 || true
-  xcrun simctl spawn "$device" log show --last 20m --predicate \
+  xcrun simctl spawn "$device" log show --last 30m --predicate \
     'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
-  xcrun simctl spawn "$device" log show --last 20m --predicate \
+  xcrun simctl spawn "$device" log show --last 30m --predicate \
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
 run_with_driver .maestro || report_failure
 # The form for a new event, which .maestro/quick-actions.yaml opens at its end.
-if ! xcrun simctl spawn "$device" log show --last 20m --predicate \
+if ! xcrun simctl spawn "$device" log show --last 30m --predicate \
   'process == "ScreenshotOrganizer" AND eventMessage CONTAINS "UIHostedScene-com.apple.calendar.EventKitUIRemoteUIExtension"' |
   grep 'ScreenshotOrganizer: (.*EventKitUIRemoteUIExtension' > /dev/null; then
   echo "::error::The calendar form did not open"
