@@ -1,4 +1,5 @@
-// Writes a large library for the scale test: many small images, and every 40th a real screenshot.
+// Writes a large library for the scale test: many plain images, and every 40th a real screenshot.
+// All have the size of a screenshot, so that they need as much memory.
 const fs = require('node:fs');
 const path = require('node:path');
 const { crc32, deflateSync } = require('node:zlib');
@@ -16,18 +17,20 @@ function chunk(type, data) {
 }
 const END = chunk('IEND', Buffer.alloc(0));
 
-/** A PNG of one grey, 90 x 200. */
+/** A PNG of one grey, 720 x 1560. */
 function plain(shade) {
-  const header = Buffer.from([0, 0, 0, 90, 0, 0, 0, 200, 8, 0, 0, 0, 0]);
-  const rows = Buffer.alloc(200 * 91, shade);
-  for (let y = 0; y < 200; y++) rows[y * 91] = 0;
+  const header = Buffer.from([0, 0, 0x02, 0xd0, 0, 0, 0x06, 0x18, 8, 0, 0, 0, 0]);
+  const rows = Buffer.alloc(1560 * 721, shade);
+  for (let y = 0; y < 1560; y++) rows[y * 721] = 0;
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   return Buffer.concat([signature, chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), END]);
 }
 
+const shades = Array.from({ length: 256 }, (_, shade) => plain(shade));
+
 fs.mkdirSync(target, { recursive: true });
 for (let i = 0; i < total; i++) {
-  const image = i % 40 === 0 ? real[(i / 40) % real.length] : plain(i % 256);
+  const image = i % 40 === 0 ? real[(i / 40) % real.length] : shades[i % 256];
   // A comment makes every file different.
   const comment = chunk('tEXt', Buffer.from(`Comment\0image ${i}`));
   const file = path.join(target, `Screenshot_${String(i).padStart(5, '0')}.png`);

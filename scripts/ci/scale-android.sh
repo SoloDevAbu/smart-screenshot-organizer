@@ -88,10 +88,16 @@ peak=0
 adb shell am start -W -n "$APP_ID/.MainActivity" | grep TotalTime
 sleep 3
 for round in 1 2 3 4 5 6 7 8; do
-  for _ in 1 2 3 4 5; do adb shell input swipe 540 1700 540 300 60; done
+  # A quicker swipe can count as a tap, which opens a screenshot.
+  for _ in 1 2 3 4 5; do adb shell input swipe 540 1700 540 300 150; done
   measure
 done
 adb exec-out screencap -p > "$RESULTS/scale-scrolled.png"
+# The newest screenshots are from November 2026, and the oldest from 2023.
+adb shell uiautomator dump /sdcard/screen.xml > /dev/null
+adb shell cat /sdcard/screen.xml > build/screen.xml
+grep -q 'screenshot-tile' build/screen.xml || fail 'Scrolling left the library'
+if grep -q 'November 2026' build/screen.xml; then fail 'The library did not scroll'; fi
 echo "Peak memory while scrolling: $peak MB"
 [ $peak -le $BROWSING_LIMIT_MB ] || fail "Browsing used $peak MB, the limit is $BROWSING_LIMIT_MB MB"
 
