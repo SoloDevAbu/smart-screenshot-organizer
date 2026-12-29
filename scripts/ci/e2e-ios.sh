@@ -12,7 +12,8 @@ twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
 start_simulator() {
   limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
   xcrun simctl boot "$device"
-  limit 720 xcrun simctl bootstatus "$device" -b
+  # It prints its progress several times a second.
+  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
 }
 
 device=$(xcrun simctl list devices available --json |
@@ -48,8 +49,9 @@ run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
-  xcrun simctl spawn "$device" log show --last 5m --predicate 'process == "ScreenshotOrganizer"' > "$RESULTS/log.txt" || true
-  tail -60 "$RESULTS/log.txt"
+  xcrun simctl spawn "$device" log show --last 5m --predicate \
+    'process == "ScreenshotOrganizer" AND subsystem != "com.apple.dt.xctest"' > "$RESULTS/log.txt" || true
+  tail -150 "$RESULTS/log.txt" | cut -c1-300
   # Maestro also reports a slow start as a crash. A real one leaves a report.
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
