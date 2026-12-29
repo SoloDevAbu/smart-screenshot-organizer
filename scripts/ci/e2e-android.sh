@@ -34,7 +34,11 @@ adb shell am start -W -S -n "$APP_ID/.MainActivity" | tee "$RESULTS/startup.txt"
 sleep 5
 adb shell dumpsys meminfo "$APP_ID" | tee "$RESULTS/memory.txt" | grep -E 'TOTAL PSS|Native Heap|Java Heap' || true
 adb logcat -d > "$RESULTS/logcat.txt"
-if grep -E 'FATAL EXCEPTION|SQLITE_CORRUPT' "$RESULTS/logcat.txt"; then exit 1; fi
+# The flows also open other apps. Their crashes are shown, but only this app's count.
+grep -A25 'FATAL EXCEPTION' "$RESULTS/logcat.txt" | cut -c1-300 || true
+if grep -E "AndroidRuntime: Process: $APP_ID|SQLITE_CORRUPT" "$RESULTS/logcat.txt"; then
+  echo "::error::The app crashed"; exit 1
+fi
 
 # Move a screenshot into the vault, and look for it in everything the app has stored.
 run_last_flow() {
