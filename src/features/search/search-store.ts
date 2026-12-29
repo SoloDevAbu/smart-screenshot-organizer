@@ -40,7 +40,7 @@ export const useSearch = create<SearchState>((set, get) => {
   let latest = 0;
   let isLoadingMore = false;
 
-  async function run(limit = PAGE_SIZE): Promise<void> {
+  async function load(limit: number): Promise<void> {
     clearTimeout(timer);
     latest += 1;
     const turn = latest;
@@ -58,6 +58,10 @@ export const useSearch = create<SearchState>((set, get) => {
       }
     }
   }
+
+  /** The load that is under way, or the last one. */
+  let running = Promise.resolve();
+  const run = (limit = PAGE_SIZE) => (running = load(limit));
 
   return {
     request: EMPTY_REQUEST,
@@ -89,17 +93,24 @@ export const useSearch = create<SearchState>((set, get) => {
       await run(Math.max(PAGE_SIZE, get().items.length));
     },
     loadMore: async () => {
-      const { hasMore, items, answered, request } = get();
-      if (!hasMore || isLoadingMore || answered !== request) return;
+      if (isLoadingMore) return;
       isLoadingMore = true;
-      const turn = latest;
       try {
-        const page = await search(await getDatabase(), request, { offset: items.length });
-        if (turn !== latest) return;
-        // A screenshot added in the meantime moves the others down by one.
-        const known = new Set(items.map((item) => item.id));
-        const added = page.items.filter((item) => !known.has(item.id));
-        set({ items: [...items, ...added], hasMore: page.hasMore });
+        for (;;) {
+          // Otherwise a refresh that is under way would replace the longer list with a shorter one.
+          await running;
+          const { hasMore, items, answered, request } = get();
+          if (!hasMore || answered !== request) return;
+          const turn = latest;
+          const page = await search(await getDatabase(), request, { offset: items.length });
+          // A refresh started in the meantime. Its list may differ, so ask again after it.
+          if (turn !== latest) continue;
+          // A screenshot added in the meantime moves the others down by one.
+          const known = new Set(items.map((item) => item.id));
+          const added = page.items.filter((item) => !known.has(item.id));
+          set({ items: [...items, ...added], hasMore: page.hasMore });
+          return;
+        }
       } catch {
         // Scrolling further tries again.
       } finally {

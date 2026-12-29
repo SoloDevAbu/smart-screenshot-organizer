@@ -18,8 +18,8 @@ const BATCH = 20;
 /** One at a time: two at once would both remove the same page of results. */
 const save = coalesce(async (db: Database): Promise<void> => {
   const saved = await drainResults((results) => saveIndexResults(db, results));
-  await organizePending(db);
-  if (saved > 0) await publishProgress(db);
+  const sorted = await organizePending(db);
+  if (saved > 0 || sorted > 0) await publishProgress(db);
 });
 
 /** Queues every screenshot that has not been read, the newest first. Resolves with how many. */

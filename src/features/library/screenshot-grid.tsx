@@ -98,6 +98,8 @@ export function ScreenshotGrid({
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       onEndReachedThreshold={1}
+      // Better matches belong at the top, so the grid must not move down to keep its place.
+      maintainVisibleContentPosition={{ disabled: question !== undefined }}
       contentContainerStyle={{
         paddingTop: startsAtTop ? insets.top + 16 : 0,
         paddingBottom: insets.bottom + 32,

@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { Body, Button, Card } from '@/components/ui';
+import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
+import { catchUp } from '@/features/indexing/catch-up';
 import { useIndexProgress } from '@/features/indexing/progress';
 import { useLibrary } from '@/features/library/library-store';
 import { ScreenshotGrid } from '@/features/library/screenshot-grid';
@@ -181,7 +183,18 @@ export function SearchView() {
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
+      const update = () => {
+        void refresh();
+        // Goes on with reading that stopped early, for example because the phone was hot.
+        getDatabase()
+          .then(catchUp)
+          .catch(() => undefined);
+      };
+      update();
+      // "Last 7 days" means something else when the app is opened again tomorrow.
+      const appState = AppState.addEventListener('change', (state) => {
+        if (state === 'active') update();
+      });
       const subscriptions = [
         // New text was read and sorted.
         useIndexProgress.subscribe((now, before) => {
@@ -192,7 +205,10 @@ export function SearchView() {
           if (now.items !== before.items) void refresh();
         }),
       ];
-      return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+      return () => {
+        appState.remove();
+        subscriptions.forEach((unsubscribe) => unsubscribe());
+      };
     }, [refresh]),
   );
 

@@ -19,6 +19,7 @@ jest.mock('expo-router', () => ({
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
 jest.mock('expo-media-library', () => ({}));
+jest.mock('@/features/indexing/catch-up', () => ({ catchUp: jest.fn(async () => undefined) }));
 jest.mock('./search', () => ({
   ...jest.requireActual<typeof import('./search')>('./search'),
   search: jest.fn(),
@@ -131,4 +132,20 @@ it('shows new matches as soon as their text was read, and stops when it is close
   useIndexProgress.setState({ revision: 2 });
   await Promise.resolve();
   expect(mockSearch).not.toHaveBeenCalled();
+});
+
+it.each(['refresh first', 'more first'])('never loses a loaded page: %s', async (order) => {
+  const all = Array.from({ length: 150 }, (_, index) => index + 1);
+  mockSearch.mockImplementation(async (_db, _request, { offset = 0, limit = 60 } = {}) => {
+    // A longer list takes longer to load.
+    for (let tick = 0; tick < limit / 10; tick += 1) await Promise.resolve();
+    return page(all.slice(offset, offset + limit), all.length > offset + limit);
+  });
+  const request = { ...EMPTY_REQUEST, text: 'hotel' };
+  const items = all.slice(0, 60).map(item);
+  useSearch.setState({ request, answered: request, items, hasMore: true });
+  const { refresh, loadMore } = useSearch.getState();
+  const tasks = order === 'refresh first' ? [refresh, loadMore] : [loadMore, refresh];
+  await Promise.all(tasks.map((task) => task()));
+  expect(useSearch.getState().items.map(({ id }) => id)).toEqual(all.slice(0, 120));
 });

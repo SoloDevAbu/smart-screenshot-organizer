@@ -45,8 +45,12 @@ async function organizeRow(tx: Writer, row: Unsorted): Promise<void> {
   );
 }
 
-/** Sorts every screenshot whose text is new, or was last sorted by older rules. */
-export async function organizePending(db: Database): Promise<void> {
+/**
+ * Sorts every screenshot whose text is new, or was last sorted by older rules. Resolves with how
+ * many.
+ */
+export async function organizePending(db: Database): Promise<number> {
+  let total = 0;
   let count: number;
   do {
     count = await db.write(async (tx) => {
@@ -58,7 +62,9 @@ export async function organizePending(db: Database): Promise<void> {
       for (const row of rows) await organizeRow(tx, row);
       return rows.length;
     });
+    total += count;
   } while (count === BATCH);
+  return total;
 }
 
 /** Moves a screenshot to a category for good. Null returns it to automatic sorting. */
