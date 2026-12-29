@@ -55,7 +55,8 @@ it('sorts new text and replaces the results when the text changes', async () => 
 it('works through more than one batch and leaves unread screenshots alone', async () => {
   for (let id = 1; id <= 25; id += 1) await index(id, TEXT);
   await db.write((tx) => tx.execAsync('UPDATE screenshots SET status = 0 WHERE id = 25'));
-  await organizePending(db);
+  expect(await organizePending(db)).toBe(24);
+  expect(await organizePending(db)).toBe(0);
   const rows = await db.getAllAsync<{ category: string; n: number }>(
     'SELECT category, COUNT(*) AS n FROM screenshots GROUP BY category ORDER BY n',
     [],

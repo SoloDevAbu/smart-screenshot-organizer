@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 
 import { getDatabase } from '@/db/database';
 import type { Database } from '@/db/types';
+import { useIndexProgress } from '@/features/indexing/progress';
 
 import { EMPTY_REQUEST, search } from './search';
 import { useSearch } from './search-store';
@@ -13,10 +14,12 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: (effect: () => void) =>
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
 }));
-jest.mock('@/features/indexing/catch-up', () => ({ catchUp: async () => undefined }));
+jest.mock('expo-media-library', () => ({}));
+jest.mock('@/features/indexing/catch-up', () => ({ catchUp: jest.fn(async () => undefined) }));
 jest.mock('./search', () => ({
   ...jest.requireActual<typeof import('./search')>('./search'),
   search: jest.fn(),
@@ -92,8 +95,8 @@ it('adds the next page without repeats', async () => {
   mockSearch.mockResolvedValueOnce(page([5, 4], true)).mockResolvedValueOnce(page([4, 3]));
   await render(<SearchView />);
   await fireEvent.press(screen.getByRole('button', { name: 'This year' }));
-  await screen.findByText('2+ results');
-  await act(() => useSearch.getState().loadMore());
+  // The grid asks for more by itself, because the first page does not fill the screen.
+  await screen.findByText('3 results');
   expect(useSearch.getState().items.map(({ id }) => id)).toEqual([5, 4, 3]);
   expect(mockSearch.mock.lastCall?.[2]).toEqual({ offset: 2 });
 });
@@ -114,4 +117,35 @@ it('switches off a tag that no longer exists', async () => {
   await render(<SearchView />);
   expect(await screen.findByText('#Work')).toBeTruthy();
   expect(useSearch.getState().request.tagId).toBeNull();
+});
+
+it('shows new matches as soon as their text was read, and stops when it is closed', async () => {
+  const { unmount } = await render(<SearchView />);
+  await type('hotel');
+  expect(await screen.findByText('Nothing found')).toBeTruthy();
+  mockSearch.mockResolvedValue(page([1]));
+  await act(() => useIndexProgress.setState({ revision: 1 }));
+  expect(await screen.findByText('1 result')).toBeTruthy();
+
+  await unmount();
+  mockSearch.mockClear();
+  useIndexProgress.setState({ revision: 2 });
+  await Promise.resolve();
+  expect(mockSearch).not.toHaveBeenCalled();
+});
+
+it.each(['refresh first', 'more first'])('never loses a loaded page: %s', async (order) => {
+  const all = Array.from({ length: 150 }, (_, index) => index + 1);
+  mockSearch.mockImplementation(async (_db, _request, { offset = 0, limit = 60 } = {}) => {
+    // A longer list takes longer to load.
+    for (let tick = 0; tick < limit / 10; tick += 1) await Promise.resolve();
+    return page(all.slice(offset, offset + limit), all.length > offset + limit);
+  });
+  const request = { ...EMPTY_REQUEST, text: 'hotel' };
+  const items = all.slice(0, 60).map(item);
+  useSearch.setState({ request, answered: request, items, hasMore: true });
+  const { refresh, loadMore } = useSearch.getState();
+  const tasks = order === 'refresh first' ? [refresh, loadMore] : [loadMore, refresh];
+  await Promise.all(tasks.map((task) => task()));
+  expect(useSearch.getState().items.map(({ id }) => id)).toEqual(all.slice(0, 120));
 });

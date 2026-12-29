@@ -65,17 +65,28 @@ export function ScreenshotDetails({ id }: { id: number }) {
               {CATEGORIES.map((category) => (
                 <Chip
                   key={category}
+                  isOnCard
                   label={CATEGORY_LABELS[category]}
                   selected={category === facts.category}
                   onPress={() => void choose(category)}
                 />
               ))}
               {facts.isManual ? (
-                <Chip label="Automatic" selected={false} onPress={() => void choose(null)} />
+                <Chip
+                  isOnCard
+                  label="Automatic"
+                  selected={false}
+                  onPress={() => void choose(null)}
+                />
               ) : null}
             </>
           ) : (
-            <Chip label="Change category" selected={false} onPress={() => setIsChanging(true)} />
+            <Chip
+              isOnCard
+              label="Change category"
+              selected={false}
+              onPress={() => setIsChanging(true)}
+            />
           )}
         </View>
       </Card>
