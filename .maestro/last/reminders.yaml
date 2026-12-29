@@ -61,10 +61,18 @@ name: A reminder arrives while the app is closed, and opens its screenshot
       - swipe: { start: '30%,0%', end: '30%,80%' }
       - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: reminder-notification
-- tapOn: Pay the bill
-- extendedWaitUntil:
-    visible: { id: screenshot-preview }
-    timeout: 60000
+# When another app also has one, the iPhone stacks them, and the first tap only spreads them out.
+- repeat:
+    times: 3
+    while:
+      notVisible: { id: screenshot-preview }
+    commands:
+      - tapOn: { text: Pay the bill, optional: true }
+      - extendedWaitUntil:
+          visible: { id: screenshot-preview }
+          timeout: 20000
+          optional: true
+- assertVisible: { id: screenshot-preview }
 - runFlow: ../steps/wait-for-text.yaml
 # Slow drags, because a scroll with more speed can run past the reminder.
 - repeat:
