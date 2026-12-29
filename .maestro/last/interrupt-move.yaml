@@ -1,0 +1,20 @@
+appId: com.solodevabu.screenshotorganizer
+name: Start a move into the vault, up to the question about the photo
+---
+# Android only. The script kills the app while the question is still open.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- tapOn: { id: screenshot-tile, index: 0 }
+- scrollUntilVisible:
+    element: { id: move-to-vault }
+    timeout: 60000
+# To the end of the page, because the button can still be behind the system's own buttons.
+- scroll
+- tapOn: { id: move-to-vault }
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: Allow
+    timeout: 90000

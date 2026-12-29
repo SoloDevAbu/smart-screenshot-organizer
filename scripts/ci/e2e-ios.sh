@@ -9,16 +9,22 @@ twice limit 240 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
 twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
-# The vault needs Face ID: switch it on, and show the simulator a matching face every second.
-xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
-xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
-# A small program does it from inside. Starting `notifyutil` each time took up to 19 seconds on a
-# busy Mac, and Face ID can give up before that.
+# The vault needs Face ID: switch it on, and show the simulator a matching face every second. A small
+# program does it from inside. Starting `notifyutil` each time took up to 19 seconds on a busy Mac,
+# and Face ID can give up before that.
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" \
   -o build/show-face scripts/ci/show-face.c
-xcrun simctl spawn "$device" "$PWD/build/show-face" > "$RESULTS/faces.txt" 2>&1 &
-face_pid=$!
-trap 'kill $face_pid 2> /dev/null || true' EXIT
+face_pid=
+stop_faces() { if [ -n "$face_pid" ]; then kill "$face_pid" 2> /dev/null || true; fi; }
+show_faces() {
+  stop_faces
+  xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
+  xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+  xcrun simctl spawn "$device" "$PWD/build/show-face" > "$RESULTS/faces.txt" 2>&1 &
+  face_pid=$!
+}
+trap stop_faces EXIT
+show_faces
 step "Running the flows"
 run_flows() {
   limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
@@ -29,8 +35,7 @@ run_with_driver() {
   run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
     step "The test driver did not start. Trying again" && run_flows "$1"; }
 }
-{ run_with_driver .maestro && run_with_driver .maestro/last/cleanup.yaml &&
-  run_with_driver .maestro/last/move-to-vault.yaml; } || {
+report_failure() {
   step "Failed"
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
@@ -56,15 +61,19 @@ run_with_driver() {
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
+run_with_driver .maestro || report_failure
+run_with_driver .maestro/last/cleanup.yaml || report_failure
+run_with_driver .maestro/last/move-to-vault.yaml || report_failure
+step "Installing the app over itself, as an update does"
+# iOS then moves the app's files to another folder. Stored addresses must still work.
+twice limit 240 xcrun simctl install "$device" "$app"
+# A second try restarts the simulator, which forgets about the face.
+show_faces
+run_with_driver .maestro/last/open-vault.yaml || report_failure
 step "Taking pictures with the largest text, in dark mode"
 xcrun simctl ui "$device" appearance dark
 xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
-# The flow before this one leaves the vault open, which locks as soon as another screen opens.
-for screen in library: search:search collections:collections settings:settings detail:screenshot/2; do
-  limit 60 xcrun simctl openurl "$device" "screenshotorganizer://${screen#*:}" || true
-  sleep 6
-  xcrun simctl io "$device" screenshot "$RESULTS/large-text-${screen%%:*}.png" || true
-done
+run_with_driver .maestro/last/large-text.yaml || report_failure
 log_images
 check_viewer_image
 step "Looking for the moved screenshot in the app's files"

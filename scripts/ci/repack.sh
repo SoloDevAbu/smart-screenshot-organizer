@@ -14,6 +14,4 @@ apk=$PWD/build/unsigned.apk
 cp build/android/app.apk "$apk"
 # Stored without compression, as in a normal build, so that Android can load it directly.
 (cd build/bundle && zip -q -0 "$apk" assets/index.android.bundle)
-"$(android_tool zipalign)" -f -P 16 4 "$apk" build/app.apk
-"$(android_tool apksigner)" sign --ks node_modules/@expo/repack-app/dist/debug.keystore \
-  --ks-pass pass:android build/app.apk
+sign_app "$apk" build/app.apk

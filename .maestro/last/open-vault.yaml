@@ -1,0 +1,36 @@
+appId: com.solodevabu.screenshotorganizer
+name: The library and the vault are still there
+---
+# Runs after an update or after the app was killed. The script checks the details in the files.
+# A busy simulator can start the app late, which Maestro reports as a crash.
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: { id: screenshot-tile }
+          timeout: 60000
+- takeScreenshot: after-update
+- tapOn: Collections
+- scrollUntilVisible:
+    element: Open the vault
+- tapOn: Open the vault
+- tapOn: Unlock
+- runFlow: ../steps/authenticate.yaml
+- extendedWaitUntil:
+    visible: { id: vault-item }
+    timeout: 90000
+- tapOn: { id: vault-item, index: 0 }
+- assertVisible: { id: vault-picture }
+# The picture is on the page before it is decrypted, so a failure needs a moment to show.
+- evalScript: ${var end = Date.now() + 4000; while (Date.now() < end) {}}
+- assertNotVisible: This file is damaged.*
+# Only the Android script knows the code from before.
+- runFlow:
+    when: { true: "${typeof CODE !== 'undefined'}" }
+    commands:
+      - tapOn: Back
+      - tapOn: Options
+      - tapOn: Show the code
+      - assertVisible: { id: recovery-code, text: '${CODE}' }
