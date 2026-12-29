@@ -6,10 +6,10 @@ import { Body, Button, Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { useIndexProgress } from '@/features/indexing/progress';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatMonth } from '@/lib/format';
 
 import { AccessNeeded, useHasAccess } from './access-needed';
-import { Bars, MonthColumns } from './charts';
+import { Bars } from './charts';
 import { getSuggestions, getUsage, type Suggestions, type Usage } from './insights';
 import { forgetKept } from './review';
 import { SECTION_TEXTS, type Amount, type Section } from './sections';
@@ -94,7 +94,7 @@ function Cleanup({
         <Pressable
           accessibilityRole="button"
           onPress={() => void suggestAgain()}
-          className="min-h-11 justify-center active:opacity-80"
+          className="min-h-12 justify-center active:opacity-80"
         >
           <Text className="text-base font-medium text-brand dark:text-brand-dark">
             Suggest what you kept again ({kept.toLocaleString('en')})
@@ -132,7 +132,13 @@ function Storage() {
             />
           </Card>
           <Card title="Space by month taken">
-            <MonthColumns months={usage.value.months} />
+            <Body>The last 12 months, the newest first.</Body>
+            <Bars
+              rows={usage.value.months
+                .filter((month) => month.count > 0)
+                .reverse()
+                .map((month) => ({ ...month, label: formatMonth(month.start) }))}
+            />
           </Card>
         </>
       ) : null}

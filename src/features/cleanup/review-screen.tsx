@@ -87,7 +87,7 @@ function LinkButton({ label, onPress }: { label: string; onPress: () => void }) 
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="min-h-11 justify-center active:opacity-80"
+      className="min-h-12 min-w-12 justify-center active:opacity-80"
     >
       <Text className="text-base font-medium text-brand dark:text-brand-dark">{label}</Text>
     </Pressable>
@@ -105,7 +105,7 @@ function GroupHeader({
 }) {
   return (
     <View className="px-1 pt-4">
-      <View className="flex-row items-center justify-between gap-3">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-3">
         <Text
           accessibilityRole="header"
           className="shrink text-base font-semibold text-ink dark:text-ink-dark"

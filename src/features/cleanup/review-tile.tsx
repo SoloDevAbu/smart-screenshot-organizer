@@ -48,9 +48,12 @@ export const ReviewTile = memo(function ReviewTile({
           isSelected ? 'bg-brand' : 'bg-black/40'
         }`}
       >
-        {isSelected ? <Text className="text-sm font-bold text-white">✓</Text> : null}
+        {isSelected ? (
+          // Drawn, because a sign would outgrow its circle with large text.
+          <View className="-mt-1 h-3.5 w-2 rotate-45 border-b-2 border-r-2 border-white" />
+        ) : null}
       </View>
-      <Text numberOfLines={1} className="bg-black/70 px-1.5 py-1 text-center text-xs text-white">
+      <Text numberOfLines={2} className="bg-black/70 px-1.5 py-1 text-center text-xs text-white">
         {note ?? size ?? ' '}
       </Text>
     </Pressable>
