@@ -30,6 +30,7 @@ const item = (id: number) => ({
   asset_id: null,
   uri: `file:///${id}.png`,
   taken_at: id,
+  modified_at: 0,
   width: 1,
   height: 2,
   byte_size: 1,

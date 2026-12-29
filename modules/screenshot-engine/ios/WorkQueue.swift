@@ -21,9 +21,29 @@ func localOnlyDirectory(_ name: String) throws -> URL {
 /// which JavaScript reads page by page. Only one line is held in memory at a time. After a crash
 /// the same image may be done twice, but none is lost.
 final class WorkQueue {
-  struct Claim {
+  /// `stamp` goes back with the result, so that a result for an older version can be recognized.
+  struct Item: Equatable {
     let id: Int
+    let stamp: String
     let uri: String
+
+    init(id: Int, stamp: String, uri: String) {
+      self.id = id
+      self.stamp = stamp
+      self.uri = uri
+    }
+
+    init?(line: String) {
+      let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+      guard parts.count == 3, let id = Int(parts[0]) else { return nil }
+      self.init(id: id, stamp: String(parts[1]), uri: String(parts[2]))
+    }
+
+    var line: String { "\(id)\t\(stamp)\t\(uri)" }
+  }
+
+  struct Claim {
+    let item: Item
     let attempt: Int
     fileprivate let from: UInt64
     fileprivate let to: UInt64
@@ -58,14 +78,34 @@ final class WorkQueue {
     WorkQueue(directory: try localOnlyDirectory("screenshot-engine"))
   }
 
-  func enqueue(_ items: [(id: Int, uri: String)]) throws {
-    if items.isEmpty { return }
-    if items.contains(where: { $0.uri.contains("\n") || $0.uri.contains("\t") }) {
+  /// Replaces the waiting work. Call it only while no image is claimed. A crash in between leaves the
+  /// old work, which then starts from the beginning.
+  ///
+  /// An image that was in progress when the app crashed stays first and keeps its count. Otherwise a
+  /// harmful image could crash the app forever, because new screenshots would reset the count.
+  func replace(_ items: [Item]) throws {
+    if items.contains(where: { item in (item.stamp + item.uri).contains { $0 == "\n" || $0 == "\t" } }) {
       throw InvalidAddress()
     }
     try locked {
-      try append(items.map { "\($0.id)\t\($0.uri)\n" }.joined(), to: pending)
+      let cursor = readCursor(pendingCursor)
+      var ordered = items
+      var attempts = 0
+      if cursor.attempts > 0, let (line, _) = try readLine(pending, at: cursor.offset),
+        let crashed = Item(line: line), let index = ordered.firstIndex(of: crashed)
+      {
+        ordered.insert(ordered.remove(at: index), at: 0)
+        attempts = cursor.attempts
+      }
+      try remove(pendingCursor)
+      let lines = ordered.map { $0.line + "\n" }.joined()
+      try Data(lines.utf8).write(to: pending, options: .atomic)
+      if attempts > 0 { try writeCursor(pendingCursor, offset: 0, attempts: attempts) }
     }
+  }
+
+  func hasWork() -> Bool {
+    locked { readCursor(pendingCursor).offset < size(of: pending) }
   }
 
   /// The next image, or nil when the queue is empty. `attempt` grows when earlier tries crashed.
@@ -79,14 +119,13 @@ final class WorkQueue {
           try remove(pending)
           return nil
         }
-        let parts = line.split(separator: "\t", maxSplits: 1)
-        guard parts.count == 2, let id = Int(parts[0]) else {
+        guard let item = Item(line: line) else {
           try writeCursor(pendingCursor, offset: end, attempts: 0)
           continue
         }
         let attempt = cursor.attempts + 1
         try writeCursor(pendingCursor, offset: cursor.offset, attempts: attempt)
-        return Claim(id: id, uri: String(parts[1]), attempt: attempt, from: cursor.offset, to: end)
+        return Claim(item: item, attempt: attempt, from: cursor.offset, to: end)
       }
     }
   }

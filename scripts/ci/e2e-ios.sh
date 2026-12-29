@@ -6,16 +6,27 @@ app=$PWD/$1
 step() { echo "$(date -u +%T) $*"; }
 # macOS has no `timeout` command.
 limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
+# Only for preparing the simulator, which can hang on a busy Mac. Tests get no second try.
+twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
+# Usually takes 2 minutes, but busy Macs have needed 9.
+start_simulator() {
+  limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
+  xcrun simctl boot "$device"
+  # It prints its progress several times a second.
+  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
+}
 
 device=$(xcrun simctl list devices available --json |
   jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test("^iPhone"))}] | sort_by(.os) | last | .d.udid')
 step "Starting simulator $device"
-xcrun simctl boot "$device"
+start_simulator & # Meanwhile, Maestro is downloaded.
 install_maestro
-# It prints its progress several times a second.
-limit 420 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
+wait $!
 step "Installing the app"
-limit 120 xcrun simctl install "$device" "$app"
+twice limit 240 xcrun simctl install "$device" "$app"
+# iOS recognizes screenshots by a comment inside the file, which these images have.
+date_test_images
+twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 # The vault needs Face ID: switch it on, and show the simulator a matching face every 2 seconds.
@@ -27,8 +38,13 @@ done > /dev/null 2>&1 &
 face_pid=$!
 trap 'kill $face_pid 2> /dev/null || true' EXIT
 step "Running the flows"
-limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-  --debug-output "$RESULTS/maestro" .maestro || {
+run_flows() {
+  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+    --debug-output "$RESULTS/maestro" .maestro 2>&1 | tee "$RESULTS/flows.txt"
+}
+# Without its driver Maestro has not run any flow yet.
+run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
+  step "The test driver did not start. Trying again" && run_flows; } || {
   step "Failed"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
@@ -36,7 +52,10 @@ limit 720 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/
   xcrun simctl spawn "$device" log show --last 5m --predicate \
     'process == "ScreenshotOrganizer" AND subsystem != "com.apple.dt.xctest"' > "$RESULTS/log.txt" || true
   tail -150 "$RESULTS/log.txt" | cut -c1-300
-  cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null || true
+  # Maestro also reports a slow start as a crash. A real one leaves a report.
+  cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
+    head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
   exit 1
 }
 log_images
+check_viewer_image

@@ -1,0 +1,63 @@
+appId: com.solodevabu.screenshotorganizer
+name: Photo access brings in the screenshots and their text
+---
+- runFlow: steps/start-without-photos.yaml
+- extendedWaitUntil:
+    visible: Bring in your screenshots
+    timeout: 60000
+- takeScreenshot: library-question
+- tapOn: { id: ask-for-access }
+- extendedWaitUntil:
+    visible: Allow all|Allow Full Access
+    timeout: 60000
+- tapOn: Allow all|Allow Full Access
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 30000
+- assertVisible: December 2026
+- assertVisible: November 2026
+- takeScreenshot: library-grid
+- tapOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: { id: screenshot-preview }
+    timeout: 20000
+# Reading the text of the other screenshots keeps a simulator busy.
+- extendedWaitUntil:
+    visible: Screenshot. Opens in full screen
+    timeout: 120000
+- takeScreenshot: library-detail
+- scrollUntilVisible:
+    element: { id: copy-text }
+    timeout: 60000
+- assertVisible: (?s).*Corner Bookshop.*
+# To the end of the page, because the button can still be behind the system's own buttons.
+- scroll
+- tapOn: { id: copy-text, waitToSettleTimeoutMs: 500 }
+- takeScreenshot: library-copied
+- assertVisible: Copied
+- takeScreenshot: library-text
+- scrollUntilVisible:
+    element: { id: screenshot-preview }
+    direction: UP
+    visibilityPercentage: 60
+# To the top of the page, because the middle of the image can still be behind the header.
+- swipe: { direction: DOWN }
+- tapOn: { id: screenshot-preview }
+- extendedWaitUntil:
+    visible: { id: close-viewer }
+    timeout: 20000
+- extendedWaitUntil:
+    visible: { id: viewer-image }
+    timeout: 120000
+- doubleTapOn: { point: '50%,30%' }
+- takeScreenshot: library-viewer
+- tapOn: { id: close-viewer }
+- runFlow:
+    when: { platform: Android }
+    commands: [back]
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: Back
+- assertVisible: { id: screenshot-tile }
+- takeScreenshot: library-end

@@ -2,7 +2,7 @@
 import { openTestDatabase } from '@/test/node-database';
 
 import { DatabaseTooNewError, migrate, MIGRATIONS } from './migrations';
-import { countScreenshots, saveIndexResults } from './screenshots';
+import { countScreenshots, listPending, saveIndexResults } from './screenshots';
 import { toFtsQuery } from './search-query';
 import type { Database } from './types';
 import { EMPTY_REQUEST, search } from '@/features/search/search';
@@ -29,6 +29,7 @@ const add = (id: number, takenAt = id) =>
 
 const result = (id: number, text: string) => ({
   id,
+  stamp: '0@',
   text,
   hash: 'ffffffffffffffff',
   width: 1080,
@@ -112,7 +113,7 @@ describe('search', () => {
     await saveIndexResults(db, [
       result(1, 'Payment successful to Corner Bookshop'),
       result(2, 'Boarding pass for Café Airlines'),
-      { id: 3, error: 'Not a readable image' },
+      { id: 3, stamp: '0@', error: 'Not a readable image' },
     ]);
   });
 
@@ -145,6 +146,16 @@ describe('search', () => {
     expect(toFtsQuery('a" OR b* NEAR(')).toBe('"a"* "OR"* "b"* "NEAR"*');
     expect(await ids('"*(')).toEqual([]);
     expect(await ids('payment" OR "cafe')).toEqual([]);
+  });
+
+  it('ignores results about an older version of the image', async () => {
+    await db.write((tx) =>
+      tx.runAsync('UPDATE screenshots SET modified_at = 9, status = 0 WHERE id = 1', []),
+    );
+    await saveIndexResults(db, [result(1, 'outdated')]);
+    await saveIndexResults(db, [{ id: 1, stamp: '0@', error: 'Not a readable image' }]);
+    expect(await ids('outdated')).toEqual([]);
+    expect(await listPending(db)).toEqual([{ id: 1, stamp: '9@', uri: 'file:///1.png' }]);
   });
 
   it('records failures', async () => {

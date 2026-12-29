@@ -4,7 +4,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { Body, Button, Page } from '@/components/ui';
 import { useDatabaseStatus } from '@/features/startup/database-status';
@@ -13,6 +13,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const { status, start, resume } = useDatabaseStatus();
+  const isDark = useColorScheme() === 'dark';
 
   useEffect(() => {
     void start();
@@ -45,7 +46,18 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="screenshot/[id]"
+          options={{
+            headerShown: true,
+            headerBackTitle: 'Back',
+            headerTintColor: isDark ? '#F3F4F6' : '#111827',
+            headerStyle: { backgroundColor: isDark ? '#111318' : '#FFFFFF' },
+          }}
+        />
+        <Stack.Screen name="viewer/[id]" options={{ animation: 'fade' }} />
+      </Stack>
     </>
   );
 }

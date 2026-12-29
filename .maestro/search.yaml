@@ -1,7 +1,8 @@
 appId: com.solodevabu.screenshotorganizer
 name: Search understands words and filters
 ---
-- runFlow: steps/start-clean.yaml
+# Without photos, the results do not depend on today's date.
+- runFlow: steps/start-without-photos.yaml
 - extendedWaitUntil:
     visible: Library
     timeout: 60000

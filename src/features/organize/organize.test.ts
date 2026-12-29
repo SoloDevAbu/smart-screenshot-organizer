@@ -25,7 +25,7 @@ async function index(id: number, text: string) {
     ]),
   );
   await saveIndexResults(db, [
-    { id, text, hash: '0'.repeat(16), width: 1, height: 1, error: null },
+    { id, stamp: '0@', text, hash: '0'.repeat(16), width: 1, height: 1, error: null },
   ]);
 }
 

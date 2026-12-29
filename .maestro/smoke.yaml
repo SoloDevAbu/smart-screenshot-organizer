@@ -3,7 +3,7 @@ name: Tabs open and text recognition works on the device
 ---
 - runFlow: steps/start-clean.yaml
 - extendedWaitUntil:
-    visible: No screenshots yet
+    visible: { id: screenshot-tile }
     timeout: 60000
 - takeScreenshot: library
 - tapOn: Search
@@ -15,7 +15,8 @@ name: Tabs open and text recognition works on the device
 - scrollUntilVisible:
     element: { id: engine-check }
 - tapOn: { id: engine-check }
+# Waits its turn behind the screenshots, whose text is read at the same time.
 - extendedWaitUntil:
     visible: Working\. Read in .*
-    timeout: 60000
+    timeout: 150000
 - takeScreenshot: engine-check

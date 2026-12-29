@@ -6,6 +6,10 @@ allowed=(
   android.permission.WAKE_LOCK                  # WorkManager: finish the current image
   android.permission.RECEIVE_BOOT_COMPLETED     # WorkManager: continue indexing after a restart
   android.permission.FOREGROUND_SERVICE         # WorkManager: declared, never started
+  android.permission.READ_MEDIA_IMAGES          # Find and show screenshots, Android 13 and later
+  android.permission.READ_MEDIA_VISUAL_USER_SELECTED # Share only some photos, Android 14 and later
+  android.permission.READ_EXTERNAL_STORAGE      # Find and show screenshots, up to Android 12
+  android.permission.WRITE_EXTERNAL_STORAGE     # Delete screenshots, up to Android 10
   android.permission.USE_BIOMETRIC              # Vault: the system's fingerprint, face or PIN prompt
   "$APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" # AndroidX: private to the app
 )

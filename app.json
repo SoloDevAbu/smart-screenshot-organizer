@@ -35,15 +35,22 @@
       "blockedPermissions": [
         "android.permission.INTERNET",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.VIBRATE",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.VIBRATE"
       ]
     },
     "plugins": [
       "expo-router",
       "expo-asset",
       "expo-sqlite",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Your screenshots appear in the app, and their text is read so that you can search it. Everything stays on this phone.",
+          "savePhotosPermission": false,
+          "granularPermissions": ["photo"],
+          "preventAutomaticLimitedAccessAlert": true
+        }
+      ],
       [
         "expo-splash-screen",
         {

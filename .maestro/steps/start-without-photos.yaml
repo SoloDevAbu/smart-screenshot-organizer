@@ -1,0 +1,22 @@
+appId: com.solodevabu.screenshotorganizer
+name: Start the app as if it was just installed, without access to photos
+---
+# The same as start-clean.yaml, which explains the steps, except for the permissions.
+- clearState
+- evalScript: ${var end = Date.now() + 2000; while (Date.now() < end) {}}
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - launchApp:
+          permissions: { all: unset }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - retry:
+          maxRetries: 2
+          commands:
+            - launchApp:
+                permissions: { all: unset }
+            - extendedWaitUntil:
+                visible: Library
+                timeout: 60000

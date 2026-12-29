@@ -42,3 +42,22 @@ log_images() {
     echo "::endgroup::"
   done
 }
+
+# Gives the test screenshots the date in their name. Git does not keep file dates, and phones use
+# them for images that say nothing else about when they were taken.
+date_test_images() {
+  local file stamp
+  for file in .maestro/media/Screenshot_*.png; do
+    stamp=${file##*Screenshot_}
+    stamp=${stamp%.png}
+    touch -t "${stamp:0:8}${stamp:9:4}.${stamp:13:2}" "$file"
+  done
+}
+
+# Fails if the full-screen view stayed empty: a screen of one color is a very small file.
+check_viewer_image() {
+  local file bytes
+  file=$(find "$RESULTS" -name library-viewer.png | head -1)
+  bytes=$(wc -c < "$file")
+  if [ "$bytes" -lt 80000 ]; then echo "::error::The opened screenshot is not visible"; return 1; fi
+}

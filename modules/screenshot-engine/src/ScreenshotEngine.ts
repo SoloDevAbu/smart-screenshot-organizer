@@ -1,4 +1,5 @@
-import { requireNativeModule } from 'expo';
+import { requireNativeModule, requireNativeView } from 'expo';
+import type { ViewProps } from 'react-native';
 
 export interface ProcessedImage {
   text: string;
@@ -11,12 +12,24 @@ export interface ProcessedImage {
 export interface QueueItem {
   /** Row id in the `screenshots` table. */
   id: number;
-  /** `file://` on both systems, and `content://` on Android. */
+  /** Comes back with the result, to recognize one that is about an older version of the image. */
+  stamp: string;
+  /** `file://` on both systems, `content://` on Android and `ph://` on iOS. */
   uri: string;
 }
 
 export type IndexResult =
-  (ProcessedImage & { id: number; error: null }) | { id: number; error: string };
+  | (ProcessedImage & {
+      id: number;
+      stamp: string;
+      /** Only on iOS, where the photo library does not tell it. */
+      byteSize?: number;
+      error: null;
+    })
+  | { id: number; stamp: string; error: string };
+
+/** The `error` of an image that iOS has moved to iCloud. The phone may get it back later. */
+export const ONLY_IN_CLOUD = 'Only in iCloud';
 
 interface ResultPage {
   /** One JSON object per finished image. */
@@ -25,9 +38,25 @@ interface ResultPage {
   to: number;
 }
 
+export interface PhoneListing {
+  /**
+   * Every screenshot, as the text of a JSON list for SQLite to read:
+   * `[assetId, takenAt, modifiedAt, width, height, byteSize | null, volume]`.
+   */
+  items: string;
+  /** Storages that can be read now. A memory card that was taken out is missing. */
+  volumes: string[];
+  /** Changes when Android rebuilt its media index. Asset ids can mean other images then. */
+  index: string;
+}
+
 interface NativeEngine {
   processImage(uri: string): Promise<ProcessedImage>;
-  enqueue(items: QueueItem[]): Promise<void>;
+  getLibraryState(): Promise<string | null>;
+  listScreenshots(): Promise<PhoneListing>;
+  findExisting(assetIds: string[]): Promise<string[]>;
+  setQueue(items: QueueItem[]): Promise<void>;
+  hasQueuedWork(): Promise<boolean>;
   processPending(limit: number): Promise<number>;
   readResults(limit: number): Promise<ResultPage>;
   acknowledgeResults(from: number, to: number): Promise<void>;
@@ -42,8 +71,24 @@ const native = requireNativeModule<NativeEngine>('ScreenshotEngine');
 /** Reads the text of one image and computes its hash, entirely on the device. */
 export const processImage = (uri: string) => native.processImage(uri);
 
-/** Adds images to the on-disk queue, which survives the app being closed. */
-export const enqueue = (items: QueueItem[]) => native.enqueue(items);
+/**
+ * A value that changes whenever the phone's photos do. Null when the system cannot tell. Needs photo
+ * access, like the two functions below.
+ */
+export const getLibraryState = () => native.getLibraryState();
+
+/** Finds every screenshot on the phone, without opening any. */
+export const listScreenshots = () => native.listScreenshots();
+
+/** Those of `assetIds` that are still in the photo library. */
+export const findExisting = (assetIds: string[]) => native.findExisting(assetIds);
+
+/**
+ * Replaces the on-disk queue, which survives the app being closed. The first item is read first.
+ * Waits for a running `processPending` to finish.
+ */
+export const setQueue = (items: QueueItem[]) => native.setQueue(items);
+export const hasQueuedWork = () => native.hasQueuedWork();
 
 /**
  * Works through up to `limit` queued images, one at a time. Resolves with how many were finished:
@@ -79,3 +124,17 @@ export async function drainResults(
     total += results.length;
   }
 }
+
+export interface NativeImageProps extends ViewProps {
+  uri: string;
+  /** Any number that changes when the image itself was edited. */
+  version?: number;
+  /** 0 shows the system's small thumbnail, cropped to fill. Otherwise the whole image. */
+  maxPixels?: number;
+  /** Only for whole images. Can take long for one that is only in iCloud. */
+  onShow?: () => void;
+  onFail?: () => void;
+}
+
+/** Shows an image from the photo library or a file. Keeps no copies on disk. */
+export const NativeImage = requireNativeView<NativeImageProps>('ScreenshotEngine');

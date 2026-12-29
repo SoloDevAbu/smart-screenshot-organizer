@@ -1,0 +1,107 @@
+import { addListener } from 'expo-media-library';
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+
+import { getLibraryState, listScreenshots as listOnPhone } from '@engine';
+import { getDatabase } from '@/db/database';
+import { syncLibrary } from '@/db/library-sync';
+import { listScreenshots, type ScreenshotListItem } from '@/db/screenshots';
+import { getSetting, setSetting } from '@/db/settings';
+import type { Database } from '@/db/types';
+import { indexNewScreenshots } from '@/features/indexing/catch-up';
+import { coalesce } from '@/lib/coalesce';
+
+import { choosePhotos, getPhotoAccess, requestPhotoAccess, type PhotoAccess } from './access';
+
+const PAGE = 120;
+const URI_PREFIX = Platform.OS === 'ios' ? 'ph://' : 'content://media/external/images/media/';
+/** Setting: the state of the phone's photo library at the last complete sync. */
+const LAST_STATE = 'library-state';
+
+interface Library {
+  /** `null` until it is known. */
+  access: PhotoAccess | null;
+  items: ScreenshotListItem[];
+  /** False until the phone's photos were compared with the library for the first time. */
+  isReady: boolean;
+  hasFailed: boolean;
+}
+
+/** The screenshots in the library screen, newest first. */
+export const useLibrary = create<Library>(() => ({
+  access: null,
+  items: [],
+  isReady: false,
+  hasFailed: false,
+}));
+
+/** Loads again as many as are shown now, so that the scroll position stays valid. */
+export async function reloadLibrary(db: Database): Promise<void> {
+  const limit = Math.max(PAGE, useLibrary.getState().items.length);
+  useLibrary.setState({ items: await listScreenshots(db, limit) });
+}
+
+export const loadMore = coalesce(async () => {
+  const last = useLibrary.getState().items.at(-1);
+  if (!last) return;
+  const next = await listScreenshots(await getDatabase(), PAGE, last);
+  useLibrary.setState(({ items }) =>
+    // A reload in between has changed what comes next. Scrolling asks again.
+    next.length > 0 && items.at(-1) === last ? { items: [...items, ...next] } : {},
+  );
+});
+
+/** Compares the phone's photos with the library, unless nothing changed since the last time. */
+async function sync(db: Database, access: PhotoAccess): Promise<boolean> {
+  const isEverythingShared = access === 'all';
+  // After a problem, what is shown and queued can be older than what is stored.
+  const { hasFailed } = useLibrary.getState();
+  // Read before the photos, so that a change in between is noticed the next time. A changed
+  // selection of photos does not change this value.
+  const state = isEverythingShared ? await getLibraryState() : null;
+  if (!hasFailed && state !== null && state === (await getSetting(db, LAST_STATE))) return false;
+  const result = await syncLibrary(db, {
+    ...(await listOnPhone()),
+    uriPrefix: URI_PREFIX,
+    isEverythingShared,
+  });
+  if (result.hasChanged || hasFailed) await reloadLibrary(db);
+  await setSetting(db, LAST_STATE, state);
+  return result.needsIndexing || hasFailed;
+}
+
+let isListening = false;
+
+/** Brings the library up to date with the phone. Cheap when nothing changed, so call it freely. */
+export const refreshLibrary = coalesce(async () => {
+  try {
+    const access = await getPhotoAccess();
+    if (access === 'ask' || access === 'off') {
+      useLibrary.setState({ access, items: [], isReady: true, hasFailed: false });
+      return;
+    }
+    const db = await getDatabase();
+    if (useLibrary.getState().items.length === 0) await reloadLibrary(db);
+    useLibrary.setState({ access });
+    if (!isListening) {
+      isListening = true;
+      addListener(() => void refreshLibrary());
+    }
+    const needsIndexing = await sync(db, access);
+    useLibrary.setState({ isReady: true, hasFailed: false });
+    // Not awaited: reading can take long. The next start continues after a problem.
+    if (needsIndexing) indexNewScreenshots(db).catch(() => undefined);
+  } catch {
+    useLibrary.setState({ isReady: true, hasFailed: true });
+  }
+});
+
+export async function askForAccess(): Promise<void> {
+  await requestPhotoAccess().catch(() => undefined);
+  await refreshLibrary();
+}
+
+export async function changeSelection(): Promise<void> {
+  await choosePhotos().catch(() => undefined);
+  await refreshLibrary();
+}

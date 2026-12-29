@@ -101,6 +101,13 @@ export const MIGRATIONS: readonly string[] = [
   -- Finds texts that still have to be sorted without going through the whole library.
   CREATE INDEX screenshots_unsorted ON screenshots (rules_version) WHERE status = 1;
   `,
+  `
+  ALTER TABLE screenshots ADD COLUMN modified_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE screenshots ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE screenshots ADD COLUMN volume TEXT NOT NULL DEFAULT '';
+  CREATE INDEX screenshots_unavailable ON screenshots (id) WHERE is_available = 0;
+  CREATE INDEX screenshots_only_in_cloud ON screenshots (id) WHERE status = 3;
+  `,
 ];
 
 export class DatabaseTooNewError extends Error {

@@ -8,16 +8,20 @@ struct ProcessedImage {
   let hash: String
   let width: Int
   let height: Int
+  let byteSize: Int
 }
 
 enum ImageError: LocalizedError {
   case unsupportedAddress
   case unreadable
+  case onlyInCloud
 
   var errorDescription: String? {
     switch self {
     case .unsupportedAddress: return "Image is not available"
     case .unreadable: return "Not a readable image"
+    // JavaScript knows this text: it is the one failure that can go away by itself.
+    case .onlyInCloud: return "Only in iCloud"
     }
   }
 }
@@ -36,23 +40,34 @@ enum ImageProcessor {
   /// Too small for Vision, and so for any text.
   private static let minSide = 32
 
-  /// Throws `ImageError` if this is not a usable image.
+  /// Throws `ImageError` if this is not a usable image. Takes `file://` and `ph://` addresses.
   static func process(uri: String) throws -> ProcessedImage {
     // Frees each image straight away instead of when the whole queue is finished.
     try autoreleasepool {
-      guard let url = URL(string: uri), url.isFileURL else { throw ImageError.unsupportedAddress }
-      let (image, width, height) = try decode(url)
+      let decoded = try decode(uri: uri, maxPixels: maxPixels, maxTallPixels: maxTallPixels)
       return ProcessedImage(
-        text: try readText(image), hash: try PerceptualHash.compute(image),
-        width: width, height: height)
+        text: try readText(decoded.image), hash: try PerceptualHash.compute(decoded.image),
+        width: decoded.width, height: decoded.height, byteSize: decoded.byteSize)
     }
   }
 
   /// Shrinks while decoding, so the full-size image never exists in memory.
-  private static func decode(_ url: URL) throws -> (CGImage, Int, Int) {
+  static func decode(
+    uri: String, maxPixels: Double, maxTallPixels: Double
+  ) throws -> (image: CGImage, width: Int, height: Int, byteSize: Int) {
+    let data: Data
+    if uri.hasPrefix(PhotoLibrary.scheme) {
+      data = try PhotoLibrary.data(uri: uri)
+    } else {
+      guard let url = URL(string: uri), url.isFileURL else { throw ImageError.unsupportedAddress }
+      guard let file = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+        throw ImageError.unreadable
+      }
+      data = file
+    }
     let uncached = [kCGImageSourceShouldCache: false] as CFDictionary
     guard
-      let source = CGImageSourceCreateWithURL(url as CFURL, uncached),
+      let source = CGImageSourceCreateWithData(data as CFData, uncached),
       let info = CGImageSourceCopyPropertiesAtIndex(source, 0, uncached) as? [CFString: Any],
       var width = info[kCGImagePropertyPixelWidth] as? Int,
       var height = info[kCGImagePropertyPixelHeight] as? Int,
@@ -74,7 +89,7 @@ enum ImageProcessor {
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
       throw ImageError.unreadable
     }
-    return (image, width, height)
+    return (image, width, height, data.count)
   }
 
   private static func readText(_ image: CGImage) throws -> String {
