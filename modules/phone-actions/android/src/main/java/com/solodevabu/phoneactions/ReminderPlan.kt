@@ -29,3 +29,9 @@ internal object ReminderPlan {
   fun nextTime(reminders: List<Reminder>, now: Long): Long? =
     reminders.filter { !it.isShown && it.fireAt > now }.minOfOrNull { it.fireAt }
 }
+
+/** Adds a tap to the list of handled ones, or returns null if it is on it. Keeps the last 50. */
+internal fun withTap(handled: String?, tap: String): String? {
+  val taps = handled?.split(',').orEmpty()
+  return if (tap in taps) null else (taps + tap).takeLast(50).joinToString(",")
+}

@@ -36,4 +36,15 @@ class ReminderPlanTest {
     assertEquals(40L, ReminderPlan.nextTime(all, 20))
     assertNull(ReminderPlan.nextTime(all, 90))
   }
+
+  @Test
+  fun handlesEachTapOnce() {
+    val first = withTap(null, "1@10")
+    val both = withTap(first, "2@20")
+    assertEquals("1@10,2@20", both)
+    assertNull(withTap(both, "1@10"))
+    assertNull(withTap(both, "2@20"))
+    val many = (1..60).fold(both) { taps, id -> withTap(taps, "$id@30") }
+    assertEquals(50, many?.split(',')?.size)
+  }
 }

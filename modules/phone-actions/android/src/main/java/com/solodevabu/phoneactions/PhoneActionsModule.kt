@@ -54,24 +54,15 @@ class PhoneActionsModule : Module() {
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
 
-  /** The screenshot of the notification that was tapped last, until JavaScript asks for it. */
-  @Volatile private var opened: Long? = null
-
   override fun definition() = ModuleDefinition {
     Name("PhoneActions")
     Events("onOpenReminder")
 
     OnNewIntent { intent ->
-      takeScreenshot(intent)?.let {
-        opened = it
-        sendEvent("onOpenReminder")
-      }
+      if (OpenedReminder.isTap(intent)) sendEvent("onOpenReminder")
     }
 
-    AsyncFunction("takeOpenedReminder") {
-      val started = appContext.currentActivity?.intent?.let(::takeScreenshot)
-      (opened ?: started).also { opened = null }
-    }
+    AsyncFunction("takeOpenedReminder") { OpenedReminder.take(context) }
 
     AsyncFunction("getReminderAccess") Coroutine { -> access() }
 
@@ -110,18 +101,6 @@ class PhoneActionsModule : Module() {
     } catch (error: ActivityNotFoundException) {
       throw CodedException("ERR_NO_APP", "No app on this phone can do this", error)
     }
-  }
-
-  /**
-   * Returns each tap only once. Android repeats the old intent whenever it has to start the app again,
-   * also in a new process, so the last tap is remembered on disk.
-   */
-  private fun takeScreenshot(intent: Intent): Long? {
-    val tap = intent.getStringExtra(Reminders.EXTRA_TAP) ?: return null
-    val handled = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
-    if (handled.getString("tap", null) == tap) return null
-    handled.edit().putString("tap", tap).apply()
-    return intent.getLongExtra(Reminders.EXTRA_SCREENSHOT, 0).takeIf { it > 0 }
   }
 
   private suspend fun access(): Map<String, Any> = mapOf(
