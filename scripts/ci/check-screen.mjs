@@ -28,11 +28,9 @@ function parse(xml) {
 }
 
 const list = (node) => [node, ...node.children.flatMap(list)];
+/** As screen readers do: the element's own words, or else those of what is inside it. */
 const nameOf = (node) =>
-  list(node)
-    .map((part) => part['content-desc'] || part.text)
-    .filter(Boolean)
-    .join(' ');
+  node['content-desc'] || node.text || node.children.map(nameOf).filter(Boolean).join(' ');
 
 const args = process.argv.slice(2);
 const isSearch = args[0] === '--find';
@@ -41,7 +39,10 @@ const nodes = list(parse(readFileSync(file, 'utf8'))).slice(1);
 
 if (isSearch) {
   const found = nodes.find((node) => nameOf(node) === name && node.clickable === 'true');
-  if (!found) throw new Error(`"${name}" is not on the screen`);
+  if (!found) {
+    const names = nodes.filter((node) => node.clickable === 'true').map(nameOf);
+    throw new Error(`"${name}" is not on the screen, only: ${names.join(' | ')}`);
+  }
   console.log(`${(found.left + found.right) >> 1} ${(found.top + found.bottom) >> 1}`);
 } else {
   const own = nodes.filter((node) => node.package === APP);
