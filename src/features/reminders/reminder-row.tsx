@@ -25,7 +25,7 @@ export function ReminderRow({ item }: { item: Reminder }) {
     }
   };
   return (
-    <View className="flex-1 gap-2 py-1">
+    <View className="gap-2 py-1">
       <View>
         <Text
           testID={isDue ? 'reminder-due' : 'reminder-upcoming'}

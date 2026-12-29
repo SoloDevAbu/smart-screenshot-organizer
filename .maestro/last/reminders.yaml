@@ -66,7 +66,7 @@ name: A reminder arrives while the app is closed, and opens its screenshot
     visible: { id: screenshot-preview }
     timeout: 60000
 - runFlow: ../steps/wait-for-text.yaml
-# Slow drags. Right after a start, a normal scroll sometimes runs past the reminder to the end.
+# Slow drags, because a scroll with more speed can run past the reminder.
 - repeat:
     times: 10
     while:

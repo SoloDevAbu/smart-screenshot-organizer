@@ -30,7 +30,9 @@ function Item({ item }: { item: Reminder }) {
           <Text className="text-center text-xs text-muted dark:text-muted-dark">Not available</Text>
         </View>
       )}
-      <ReminderRow item={item} />
+      <View className="flex-1">
+        <ReminderRow item={item} />
+      </View>
     </View>
   );
 }
