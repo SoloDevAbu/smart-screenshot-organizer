@@ -7,20 +7,25 @@ step() { echo "$(date -u +%T) $*"; }
 # macOS has no `timeout` command.
 limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
 # Only for preparing the simulator, which can hang on a busy Mac. Tests get no second try.
-twice() { "$@" || { step "Trying again: $*"; sleep 15; "$@"; }; }
+twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
+# Usually takes 2 minutes, but busy Macs have needed 9.
+start_simulator() {
+  limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
+  xcrun simctl boot "$device"
+  limit 720 xcrun simctl bootstatus "$device" -b
+}
 
 device=$(xcrun simctl list devices available --json |
   jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | {os: .key, d: .value[] | select(.name | test("^iPhone"))}] | sort_by(.os) | last | .d.udid')
 step "Starting simulator $device"
-xcrun simctl boot "$device"
+start_simulator & # Meanwhile, Maestro is downloaded.
 install_maestro
-# Usually 2 minutes, but busy Macs have needed 9.
-limit 720 xcrun simctl bootstatus "$device" -b
+wait $!
 step "Installing the app"
-twice limit 120 xcrun simctl install "$device" "$app"
+twice limit 240 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
-twice limit 120 xcrun simctl addmedia "$device" .maestro/media/*.png
+twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 # The vault needs Face ID: switch it on, and show the simulator a matching face every 2 seconds.
