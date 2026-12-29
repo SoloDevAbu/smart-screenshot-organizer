@@ -10,6 +10,13 @@ mkdir -p "$RESULTS"
 
 android_tool() { ls -d "$ANDROID_HOME"/build-tools/*/"$1" | sort -V | tail -1; }
 
+# Writes a signed copy of an app that Android accepts. The signature is only for tests.
+sign_app() {
+  "$(android_tool zipalign)" -f -P 16 4 "$1" "$2"
+  "$(android_tool apksigner)" sign --ks node_modules/@expo/repack-app/dist/debug.keystore \
+    --ks-pass pass:android "$2"
+}
+
 # Runs Gradle, and tries once more if a download failed. Other failures are final.
 gradle() {
   local log
