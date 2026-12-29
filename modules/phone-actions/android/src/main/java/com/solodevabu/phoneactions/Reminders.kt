@@ -22,6 +22,9 @@ internal object Reminders {
   const val EXTRA_SCREENSHOT = "com.solodevabu.phoneactions.SCREENSHOT"
   /** Different for each notification, to recognize a tap that was handled before. */
   const val EXTRA_TAP = "com.solodevabu.phoneactions.TAP"
+  /** Actions of the two alarms. */
+  const val ROUGH = "rough"
+  const val EXACT = "exact"
   private const val CHANNEL = "reminders"
 
   /** Replaces all reminders. */
@@ -65,7 +68,7 @@ internal object Reminders {
 
   private fun setAlarm(context: Context, time: Long?) {
     val alarms = alarms(context)
-    val (rough, exact) = listOf("rough", "exact").map { name ->
+    val (rough, exact) = listOf(ROUGH, EXACT).map { name ->
       PendingIntent.getBroadcast(
         context, 0, Intent(context, ReminderReceiver::class.java).setAction(name),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
