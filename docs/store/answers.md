@@ -1,7 +1,6 @@
 # Answers for the store forms
 
-Checked against the app and the store rules on December 29, 2026. Phases 4 to 6 were not merged yet.
-Go through the [last check](#last-check-before-submitting) before you submit.
+Checked against the app and the store rules on December 29, 2026. Go through the [last check](#last-check-before-submitting) before you submit.
 
 ## Google Play Console
 
@@ -68,17 +67,19 @@ app, tap Continue, allow access, show the library filling up, then search for a 
 
 ### Every permission in the Android app
 
-| Permission                        | Asks the user | Why                                                   |
-| --------------------------------- | ------------- | ----------------------------------------------------- |
-| `READ_MEDIA_IMAGES`               | Yes           | Find and show screenshots, Android 13 and later       |
-| `READ_MEDIA_VISUAL_USER_SELECTED` | Yes           | Share only some photos, Android 14 and later          |
-| `READ_EXTERNAL_STORAGE`           | Yes           | Find and show screenshots, up to Android 12           |
-| `WRITE_EXTERNAL_STORAGE`          | Yes           | Delete screenshots, up to Android 10                  |
-| `USE_BIOMETRIC`                   | No            | Open the vault with the phone's own prompt            |
-| `RECEIVE_BOOT_COMPLETED`          | No            | Continue reading screenshots after a restart          |
-| `WAKE_LOCK`                       | No            | Finish the current image in the background            |
-| `ACCESS_NETWORK_STATE`            | No            | Part of Android's scheduler. Gives no internet access |
-| `FOREGROUND_SERVICE`              | No            | Declared by Android's scheduler, never used           |
+| Permission                        | Asks the user | Why                                                      |
+| --------------------------------- | ------------- | -------------------------------------------------------- |
+| `READ_MEDIA_IMAGES`               | Yes           | Find and show screenshots, Android 13 and later          |
+| `READ_MEDIA_VISUAL_USER_SELECTED` | Yes           | Share only some photos, Android 14 and later             |
+| `READ_EXTERNAL_STORAGE`           | Yes           | Find and show screenshots, up to Android 12              |
+| `WRITE_EXTERNAL_STORAGE`          | Yes           | Delete screenshots, up to Android 10                     |
+| `USE_BIOMETRIC`                   | No            | Open the vault with the phone's own prompt               |
+| `POST_NOTIFICATIONS`              | Yes           | Reminders, asked with the first one                      |
+| `SCHEDULE_EXACT_ALARM`            | Only optional | Reminders to the minute. Off by default since Android 14 |
+| `RECEIVE_BOOT_COMPLETED`          | No            | Continue reading and set reminders again after a restart |
+| `WAKE_LOCK`                       | No            | Finish the current image in the background               |
+| `ACCESS_NETWORK_STATE`            | No            | Part of Android's scheduler. Gives no internet access    |
+| `FOREGROUND_SERVICE`              | No            | Declared by Android's scheduler, never used              |
 
 `FOREGROUND_SERVICE` alone needs no declaration. Google asks for one only when an app declares a type of
 foreground service, which this app does not.
@@ -96,7 +97,8 @@ contains no analytics, advertising or tracking code, and reads text with Apple's
 Answer **None** or **No** to everything: parental controls, age assurance, unrestricted web access,
 user-generated content, social media, messaging, shared location, advertising, mature themes, medical
 topics, sexuality, violence, gambling and loot boxes. Expected result: 4+. "Messaging" means chat inside
-the app. Showing a screenshot of a chat is not that.
+the app. Showing a screenshot of a chat, or opening the
+phone's own email form, is not that.
 
 ### Encryption
 
@@ -114,6 +116,7 @@ yourself, because it is a legal question.
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Access to photos                   | Your screenshots appear in the app, and their text is read so that you can search it. The app deletes one only when you ask for it. Everything stays on this phone. |
 | Adding a photo (leaving the vault) | Needed to put screenshots from your private vault back into Photos. Nothing leaves this iPhone.                                                                     |
+| Calendar, only on iOS 16           | Needed on iOS 16 to show the form for a new event. The app never reads your calendar.                                                                               |
 | Face ID                            | Face ID opens your private vault. Your face data never reaches the app.                                                                                             |
 
 ### Other questions
@@ -127,19 +130,19 @@ yourself, because it is a legal question.
 
 ## Rules that were checked
 
-| Rule                                                                       | State of the app                                              | Source                                                                                                                                                          |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New Android apps must target Android 16 (API 36) since August 31, 2026     | Targets 36. The release build checks it                       | [Android](https://developer.android.com/google/play/requirements/target-sdk)                                                                                    |
-| Android 17 (API 37) from August 2027                                       | To do when Expo supports it                                   | [Android](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards)                                                                      |
-| Broad photo access only for apps that need it, with a declaration          | Text above                                                    | [Google Play](https://support.google.com/googleplay/android-developer/answer/16558241)                                                                          |
-| Data safety form and privacy policy, even without collecting data          | Answers above                                                 | [Google Play](https://support.google.com/googleplay/android-developer/answer/10787469)                                                                          |
-| Privacy policy on the store page and inside the app, both stores           | The page exists. The link in Settings is on its way (Phase 8) | [Apple 5.1.1](https://developer.apple.com/app-store/review/guidelines/), [Google Play](https://support.google.com/googleplay/android-developer/answer/10144311) |
-| Build with Xcode 26 and the iOS 26 SDK since April 28, 2026                | The release build checks it                                   | [Apple](https://developer.apple.com/news/upcoming-requirements/)                                                                                                |
-| Reasons for certain system functions in the privacy file                   | In `app.json`. The release build checks it                    | [Apple](https://developer.apple.com/news/upcoming-requirements/)                                                                                                |
-| Processing on the device is not "collected"                                | Answer above                                                  | [Apple](https://developer.apple.com/app-store/app-privacy-details/)                                                                                             |
-| Screenshots for a 6.3-inch iPhone, a 13-inch iPad and a large iPhone       | Made by the "Store screenshots" workflow                      | [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)                                                |
-| Screenshots for the foldable iPhone, from April 2027 with the iOS 27.1 SDK | Not needed yet                                                | same page                                                                                                                                                       |
-| New personal Google accounts: 12 testers for 14 days without a break       | Yours to do, see [release.md](../release.md)                  | [Google Play](https://support.google.com/googleplay/android-developer/answer/14151465)                                                                          |
+| Rule                                                                       | State of the app                             | Source                                                                                                                                                          |
+| -------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New Android apps must target Android 16 (API 36) since August 31, 2026     | Targets 36. The release build checks it      | [Android](https://developer.android.com/google/play/requirements/target-sdk)                                                                                    |
+| Android 17 (API 37) from August 2027                                       | To do when Expo supports it                  | [Android](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards)                                                                      |
+| Broad photo access only for apps that need it, with a declaration          | Text above                                   | [Google Play](https://support.google.com/googleplay/android-developer/answer/16558241)                                                                          |
+| Data safety form and privacy policy, even without collecting data          | Answers above                                | [Google Play](https://support.google.com/googleplay/android-developer/answer/10787469)                                                                          |
+| Privacy policy on the store page and inside the app, both stores           | The page exists, and Settings links to it    | [Apple 5.1.1](https://developer.apple.com/app-store/review/guidelines/), [Google Play](https://support.google.com/googleplay/android-developer/answer/10144311) |
+| Build with Xcode 26 and the iOS 26 SDK since April 28, 2026                | The release build checks it                  | [Apple](https://developer.apple.com/news/upcoming-requirements/)                                                                                                |
+| Reasons for certain system functions in the privacy file                   | In `app.json`. The release build checks it   | [Apple](https://developer.apple.com/news/upcoming-requirements/)                                                                                                |
+| Processing on the device is not "collected"                                | Answer above                                 | [Apple](https://developer.apple.com/app-store/app-privacy-details/)                                                                                             |
+| Screenshots for a 6.3-inch iPhone, a 13-inch iPad and a large iPhone       | Made by the "Store screenshots" workflow     | [Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)                                                |
+| Screenshots for the foldable iPhone, from April 2027 with the iOS 27.1 SDK | Not needed yet                               | same page                                                                                                                                                       |
+| New personal Google accounts: 12 testers for 14 days without a break       | Yours to do, see [release.md](../release.md) | [Google Play](https://support.google.com/googleplay/android-developer/answer/14151465)                                                                          |
 
 The Apple and Android developer pages were read directly. Google's Play Console help pages could not be
 opened from the build machine and were read through search results, so compare their wording once in the
@@ -149,11 +152,6 @@ Play Console.
 
 - [ ] Compare the permission table with the output of the release build. Each new permission needs a line
       here and in the privacy policy.
-- [ ] Reminders and quick actions (Phase 5, pull request 13) add: - `POST_NOTIFICATIONS` on Android, asked with the first reminder. - `SCHEDULE_EXACT_ALARM` on Android. Off by default since Android 14, and it only makes reminders
-      punctual. Google Play has its own rules for exact alarms: check in the Play Console whether it asks
-      for a declaration. - `NSCalendarsUsageDescription` on iPhone, used only on iOS 16 to show the system's form for a new
-      event. - Notifications are made on the phone. There is no push service, so the privacy answers stay the same.
-- [ ] Update the privacy policy for reminders and the calendar.
-- [ ] Go through the lines marked ◇ in [listing.md](listing.md).
+- [ ] Look in the Play Console whether it asks for a declaration for `SCHEDULE_EXACT_ALARM`. Google has
+      stricter rules for `USE_EXACT_ALARM`, which this app does not use.
 - [ ] Take the store screenshots again.
-- [ ] Settings links to the privacy policy.

@@ -1,0 +1,23 @@
+appId: com.solodevabu.screenshotorganizer
+name: Put two screenshots into a new collection
+---
+- longPressOn: Screenshot, ${FIRST}
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+- tapOn: Screenshot, ${SECOND}
+- extendedWaitUntil:
+    visible: 2 selected
+    timeout: 20000
+- tapOn: { id: select-collections }
+- tapOn: { id: group-name }
+- inputText: ${NAME}
+- tapOn: { id: add-group }
+- extendedWaitUntil:
+    visible: ${NAME}
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: { id: close-sheet }
+- extendedWaitUntil:
+    notVisible: { id: selection-bar }
+    timeout: 20000

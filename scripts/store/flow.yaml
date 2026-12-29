@@ -11,6 +11,18 @@ name: Pictures for the store pages
     notVisible: Reading text.*
     timeout: 600000
 - takeScreenshot: 1-library
+# Two collections, each filled with two screenshots, which are found by the time they were taken.
+- runFlow:
+    file: add-collection.yaml
+    env: { FIRST: 'Dec.* 27,.* 7:12.*', SECOND: 'Dec.* 23,.*', NAME: Winter trip }
+- runFlow:
+    file: add-collection.yaml
+    env: { FIRST: 'Dec.* 27,.* 6:45.*', SECOND: 'Dec.* 24,.*', NAME: Receipts }
+- longPressOn: Screenshot, Dec.* 26,.* 9:30.*
+- tapOn: { id: select-favorite }
+- extendedWaitUntil:
+    visible: Screenshot, .*, favorite
+    timeout: 20000
 - tapOn: Search
 - extendedWaitUntil:
     visible: { id: category-travel }
@@ -55,7 +67,8 @@ name: Pictures for the store pages
 - takeScreenshot: 6-private
 - tapOn: Collections
 - extendedWaitUntil:
-    visible: Open the vault
+    visible: Receipts, 2 screenshots
     timeout: 20000
+- waitForAnimationToEnd
 # Not the vault itself: on Android, the app keeps it out of every screenshot.
 - takeScreenshot: 5-collections

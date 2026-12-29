@@ -42,7 +42,8 @@ codesign --verify --deep --strict "$app"
 sdk=$(info DTPlatformVersion Info.plist)
 [ "${sdk%%.*}" -ge $min_sdk ] || fail "Built with the iOS $sdk SDK, needs $min_sdk"
 [ "$(lipo -archs "$app/ScreenshotOrganizer")" = arm64 ] || fail "Not built for real iPhones"
-for key in NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription NSFaceIDUsageDescription; do
+for key in NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription NSFaceIDUsageDescription \
+  NSCalendarsUsageDescription; do
   text=$(info "$key" Info.plist) || fail "The app does not explain $key, so iOS would close it"
   echo "$key: $text"
 done

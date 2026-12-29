@@ -39,6 +39,11 @@ xcodebuild -exportArchive -archivePath "$work/archive/ScreenshotOrganizer.xcarch
   -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID"
 unzip -q "$work"/out/*.ipa -d "$work/check"
 codesign --verify --deep --strict "$work"/check/Payload/*.app
+# Without their shared folder, images from other apps would never arrive.
+for part in "$work"/check/Payload/*.app "$work"/check/Payload/*.app/PlugIns/ShareExtension.appex; do
+  codesign -d --entitlements - --xml "$part" 2> /dev/null | grep -q 'group.com.solodevabu' ||
+    { echo "::error::$(basename "$part") was signed without its App Group. See docs/release.md."; exit 1; }
+done
 mkdir -p "$2"
 cp "$work"/out/*.ipa "$2/ScreenshotOrganizer.ipa"
 echo "iPhone: signed" | tee -a "$summary"

@@ -74,6 +74,11 @@ Connect with the bundle ID `com.solodevabu.screenshotorganizer`.
 | `APPLE_API_ISSUER_ID` | The issuer ID, shown above the list of keys          |
 | `APPLE_TEAM_ID`       | The team ID, under Membership on developer.apple.com |
 
+The app has a second part, the entry in the iPhone's share menu. The signing step asks Apple to register
+both parts and the folder they share by itself. If it reports a missing profile or App Group, register
+them once on developer.apple.com under Identifiers: `com.solodevabu.screenshotorganizer.ShareExtension`
+and the App Group `group.com.solodevabu.screenshotorganizer`, and switch the group on for both parts.
+
 ## Make a release
 
 1. Set `version` in `app.json`, and merge it into `main`.
