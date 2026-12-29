@@ -29,28 +29,29 @@ date_test_images
 twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
-# The vault needs Face ID: switch it on, and show the simulator a matching face every 2 seconds.
+# The vault needs Face ID: switch it on, and show the simulator a matching face every second.
 xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
-# Each try has a limit, because a busy Mac once left Face ID waiting for 75 seconds.
-while sleep 2; do
-  started=$SECONDS
-  limit 10 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit_Sim.pearl.match \
-    > /dev/null 2>&1 || true
-  [ $((SECONDS - started)) -lt 5 ] || step "Showing a face took $((SECONDS - started)) s"
-done > "$RESULTS/slow-faces.txt" 2>&1 &
+# A small program does it from inside. Starting `notifyutil` each time took up to 19 seconds on a
+# busy Mac, and Face ID can give up before that.
+xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" \
+  -o build/show-face scripts/ci/show-face.c
+xcrun simctl spawn "$device" "$PWD/build/show-face" > "$RESULTS/faces.txt" 2>&1 &
 face_pid=$!
 trap 'kill $face_pid 2> /dev/null || true' EXIT
 step "Running the flows"
 run_flows() {
   limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-    --debug-output "$RESULTS/maestro" .maestro 2>&1 | tee "$RESULTS/flows.txt"
+    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
 }
 # Without its driver Maestro has not run any flow yet.
-run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
-  step "The test driver did not start. Trying again" && run_flows; } || {
+run_with_driver() {
+  run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
+    step "The test driver did not start. Trying again" && run_flows "$1"; }
+}
+{ run_with_driver .maestro && run_with_driver .maestro/last/move-to-vault.yaml; } || {
   step "Failed"
-  cat "$RESULTS/slow-faces.txt"
+  cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
@@ -72,3 +73,6 @@ run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
 }
 log_images
 check_viewer_image
+step "Looking for the moved screenshot in the app's files"
+node scripts/ci/check-vault-data.mjs \
+  "$(xcrun simctl get_app_container "$device" "$APP_ID" data)" "$MOVED_IMAGE"

@@ -4,6 +4,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export EXPO_NO_TELEMETRY=1 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 APP_ID=com.solodevabu.screenshotorganizer
 RESULTS=build/results
+# The newest test screenshot, which .maestro/last/move-to-vault.yaml moves.
+MOVED_IMAGE=.maestro/media/Screenshot_20261224-181000.png
 mkdir -p "$RESULTS"
 
 android_tool() { ls -d "$ANDROID_HOME"/build-tools/*/"$1" | sort -V | tail -1; }

@@ -8,7 +8,9 @@ name: Search finds imported screenshots by text, category and date
 - tapOn: Search
 - tapOn: { id: search-field }
 # Typed while the text may still be unread. The result has to appear by itself.
-- inputText: bookshop
+- runFlow:
+    file: steps/type-search.yaml
+    env: { WORDS: bookshop }
 - extendedWaitUntil:
     visible: 1 result
     timeout: 150000
@@ -30,7 +32,9 @@ name: Search finds imported screenshots by text, category and date
 - assertVisible: 1 result
 - tapOn: Clear search
 - tapOn: { id: search-field }
-- inputText: travel december 2026
+- runFlow:
+    file: steps/type-search.yaml
+    env: { WORDS: travel december 2026 }
 - extendedWaitUntil:
     visible: 1 result · also matching December 2026, Travel
     timeout: 60000
