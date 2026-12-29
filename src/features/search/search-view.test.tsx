@@ -66,6 +66,19 @@ it('starts with the categories in use, and opens one', async () => {
   expect(await screen.findByText('Find any screenshot')).toBeTruthy();
 });
 
+it('gives each category the full width when the text of the phone is very large', async () => {
+  const size = { width: 390, height: 844, scale: 3 };
+  const useSize = jest.spyOn(jest.requireActual('react-native'), 'useWindowDimensions');
+  useSize.mockReturnValue({ ...size, fontScale: 1 });
+  await render(<SearchView />);
+  const tile = await screen.findByTestId('category-payments');
+  expect(tile.props.className).toContain('min-w-[45%]');
+  useSize.mockReturnValue({ ...size, fontScale: 3.1 });
+  await screen.rerender(<SearchView />);
+  expect(screen.getByTestId('category-payments').props.className).toContain('min-w-full');
+  useSize.mockRestore();
+});
+
 it('searches once after typing and says what was understood', async () => {
   mockSearch.mockResolvedValue(page([1], false, ['last week']));
   await render(<SearchView />);
