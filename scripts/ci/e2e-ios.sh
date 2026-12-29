@@ -49,7 +49,8 @@ run_with_driver() {
   run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
     step "The test driver did not start. Trying again" && run_flows "$1"; }
 }
-{ run_with_driver .maestro && run_with_driver .maestro/last/move-to-vault.yaml; } || {
+{ run_with_driver .maestro && run_with_driver .maestro/last/reminders.yaml &&
+  run_with_driver .maestro/last/move-to-vault.yaml; } || {
   step "Failed"
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true

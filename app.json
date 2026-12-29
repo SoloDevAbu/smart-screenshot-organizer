@@ -16,6 +16,7 @@
         "UIBackgroundModes": ["processing"],
         "BGTaskSchedulerPermittedIdentifiers": ["com.solodevabu.screenshotorganizer.indexing"],
         "NSFaceIDUsageDescription": "Face ID opens your private vault. Your face data never reaches the app.",
+        "NSCalendarsUsageDescription": "Needed on iOS 16 to show the form for a new event. The app never reads your calendar.",
         "NSPhotoLibraryAddUsageDescription": "Needed to put screenshots from your private vault back into Photos. Nothing leaves this iPhone."
       },
       "privacyManifests": {

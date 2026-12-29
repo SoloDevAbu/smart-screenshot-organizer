@@ -4,13 +4,15 @@ source "$(dirname "$0")/common.sh"
 allowed=(
   android.permission.ACCESS_NETWORK_STATE       # WorkManager: only sees whether a network exists
   android.permission.WAKE_LOCK                  # WorkManager: finish the current image
-  android.permission.RECEIVE_BOOT_COMPLETED     # WorkManager: continue indexing after a restart
+  android.permission.RECEIVE_BOOT_COMPLETED     # Continue indexing and set reminders again after a restart
   android.permission.FOREGROUND_SERVICE         # WorkManager: declared, never started
   android.permission.READ_MEDIA_IMAGES          # Find and show screenshots, Android 13 and later
   android.permission.READ_MEDIA_VISUAL_USER_SELECTED # Share only some photos, Android 14 and later
   android.permission.READ_EXTERNAL_STORAGE      # Find and show screenshots, up to Android 12
   android.permission.WRITE_EXTERNAL_STORAGE     # Delete screenshots, up to Android 10
   android.permission.USE_BIOMETRIC              # Vault: the system's fingerprint, face or PIN prompt
+  android.permission.POST_NOTIFICATIONS         # Reminders: Android asks with the first one
+  android.permission.SCHEDULE_EXACT_ALARM       # Reminders to the minute, if the person allows it
   "$APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" # AndroidX: private to the app
 )
 found=$("$(android_tool aapt2)" dump permissions "$1" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u)

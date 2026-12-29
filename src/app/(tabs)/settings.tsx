@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import { Body, Card, Page } from '@/components/ui';
+import { RemindersSettings } from '@/features/reminders/reminders-settings';
 import { EngineCheck } from '@/features/settings/engine-check';
 
 export default function SettingsScreen() {
@@ -18,6 +19,7 @@ export default function SettingsScreen() {
           </Body>
         ) : null}
       </Card>
+      <RemindersSettings />
       <EngineCheck />
     </Page>
   );

@@ -56,3 +56,30 @@ node scripts/ci/check-vault-data.mjs build/app-data "$MOVED_IMAGE"
 adb shell locksettings clear --old 1379
 adb shell locksettings set-pin 1379
 run_last_flow recover-vault -e "CODE=$code"
+
+# A reminder must survive a restart and a change of time zone. The flow leaves one for next week.
+adb shell locksettings clear --old 1379
+run_last_flow reminders
+fire_at=$(adb shell cat "/data/data/$APP_ID/files/reminders.json" |
+  jq '[.[] | select(.isShown | not)][0].fireAt / 1000 | floor')
+adb shell appops set "$APP_ID" SCHEDULE_EXACT_ALARM allow
+adb shell cmd alarm set-timezone Pacific/Auckland
+# Restarts everything above the kernel. Android forgets all alarms, as in a normal restart.
+adb shell 'setprop sys.boot_completed 0; stop; sleep 2; start'
+timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+is_shown() { adb shell dumpsys notification --noredact | grep 'Renew the passport' > /dev/null; }
+has_alarm() { adb shell dumpsys alarm | grep 'walarm\*:exact' > /dev/null; }
+# Usage: wait_until <command> <what is wrong if it never succeeds>
+wait_until() {
+  local i
+  for i in $(seq 30); do "$1" && return; sleep 2; done
+  echo "::error::$2"
+  adb shell dumpsys alarm | grep -A6 "$APP_ID" | head -60
+  return 1
+}
+wait_until has_alarm "No alarm is set after a restart"
+adb shell date "@$((fire_at - 20))" > /dev/null
+sleep 5
+if is_shown; then echo "::error::The reminder came too early"; exit 1; fi
+wait_until is_shown "The reminder did not come"
+echo "The reminder was due at $fire_at. It is now $(adb shell date '+%s, %F %T %Z')"

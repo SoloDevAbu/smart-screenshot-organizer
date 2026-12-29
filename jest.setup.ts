@@ -16,6 +16,18 @@ jest.mock('@engine', () => ({
   getMemoryUsage: jest.fn(async () => 0),
 }));
 
+jest.mock('@phone', () => ({
+  NO_APP: 'ERR_NO_APP',
+  CALENDAR_OFF: 'ERR_CALENDAR_OFF',
+  setReminders: jest.fn(async () => undefined),
+  getReminderAccess: jest.fn(async () => ({ notifications: 'on', isExact: true })),
+  requestNotifications: jest.fn(async () => ({ notifications: 'on', isExact: true })),
+  openExactAlarmSettings: jest.fn(async () => undefined),
+  takeOpenedReminder: jest.fn(async () => null),
+  onOpenReminder: jest.fn(() => () => undefined),
+  addCalendarEvent: jest.fn(async () => undefined),
+}));
+
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
