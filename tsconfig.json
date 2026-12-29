@@ -8,6 +8,7 @@
       "@/*": ["./src/*"],
       "@engine": ["./modules/screenshot-engine"],
       "@vault": ["./modules/private-vault"],
+      "@phone": ["./modules/phone-actions"],
       "@/assets/*": ["./assets/*"]
     }
   },

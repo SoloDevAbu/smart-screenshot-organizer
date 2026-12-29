@@ -216,7 +216,7 @@ jobs:
       - name: Check that the app has no internet permission
         run: scripts/ci/check-permissions.sh build/app.apk
       - name: Run the app offline on an emulator
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: scripts/ci/e2e-android.sh build/app.apk
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

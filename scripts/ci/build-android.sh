@@ -5,6 +5,7 @@ npx expo prebuild --platform android --no-install --clean
 cd android
 gradle :app:assembleRelease \
   :screenshot-engine:testReleaseUnitTest :private-vault:testReleaseUnitTest \
+  :phone-actions:testReleaseUnitTest \
   -PreactNativeArchitectures=x86_64
 cd ..
 mkdir -p build/android

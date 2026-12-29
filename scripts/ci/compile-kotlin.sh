@@ -10,4 +10,5 @@ else
 fi
 cd android
 gradle :screenshot-engine:compileReleaseKotlin $rerun :private-vault:compileReleaseKotlin $rerun \
+  :phone-actions:compileReleaseKotlin $rerun \
   --no-build-cache

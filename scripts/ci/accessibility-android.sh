@@ -16,6 +16,8 @@ SCREENS=(
   copies:cleanup/copies
   detail:screenshot/1
   viewer:viewer/1
+  reminder:reminder/1
+  reminders:reminders
   vault:vault
 )
 
