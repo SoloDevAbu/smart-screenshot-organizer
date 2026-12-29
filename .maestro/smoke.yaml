@@ -10,8 +10,10 @@ name: Tabs open and text recognition works on the device
 - assertVisible: Find any screenshot
 - tapOn: Collections
 - assertVisible: No collections yet
+- takeScreenshot: collections
 - tapOn: Settings
 - assertVisible: Everything stays on this phone
+- takeScreenshot: settings
 - scrollUntilVisible:
     element: { id: engine-check }
 - tapOn: { id: engine-check }
