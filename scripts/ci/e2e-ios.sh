@@ -42,6 +42,12 @@ report_failure() {
   # Maestro also reports a slow start as a crash. A real one leaves a report.
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
+  step "The program that receives images from other apps"
+  xcrun simctl spawn "$device" log show --last 20m --style compact --predicate \
+    'process == "ShareExtension" OR (eventMessage CONTAINS "ShareExtension" AND process IN {"SpringBoard", "runningboardd", "pkd", "ReportCrash"})' \
+    > "$RESULTS/share-extension.txt" || true
+  head -80 "$RESULTS/share-extension.txt" | cut -c1-300
+  head -c 6000 ~/Library/Logs/DiagnosticReports/ShareExtension* 2> /dev/null || true
   # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
   # itself reported.
   step "Taps, photo permission and the app's own errors"

@@ -33,10 +33,11 @@ name: Images go out to other apps and come in from them
       - tapOn: { point: '39%,73%' }
       - waitForAnimationToEnd: { timeout: 2000 }
       - takeScreenshot: share-extension
-# The received image is one more. The app notices it by itself when it is in front again.
+# The received image is one more. The app notices it by itself when it is in front again. The
+# sheet stays empty until the program behind it has started. On a busy Mac that took over a minute.
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
-    timeout: 60000
+    timeout: 180000
 - extendedWaitUntil:
     visible: { id: screenshot-tile, index: 3 }
     timeout: 60000
