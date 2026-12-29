@@ -367,18 +367,19 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       # The oldest version whose content must survive. Once the app is in the stores, this is the
       # first published one. Never move it forward to get this job to pass.
+      # It must be part of this branch's own history: GitHub also serves commits of forks by their
+      # id, and the app that is built from it here is kept in the cache.
       - id: version
-        run: echo "commit=$(cat scripts/ci/oldest-version.txt)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          {
-            persist-credentials: false,
-            ref: '${{ steps.version.outputs.commit }}',
-            path: build/old,
-          }
+        run: |
+          commit=$(cat scripts/ci/oldest-version.txt)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$commit" HEAD
+          mkdir -p build/old
+          git archive "$commit" | tar -x -C build/old
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
       - run: npm ci --no-audit --no-fund
