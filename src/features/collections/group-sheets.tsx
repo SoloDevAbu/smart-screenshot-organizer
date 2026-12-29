@@ -65,6 +65,7 @@ function NameField({
   autoFocus?: boolean;
 }) {
   return (
+    // text-base also sets a line height, and iOS then draws large text at the lower edge.
     <TextInput
       testID="group-name"
       accessibilityLabel={label}
@@ -76,7 +77,7 @@ function NameField({
       submitBehavior="submit"
       returnKeyType="done"
       maxLength={MAX_NAME_LENGTH}
-      className="min-h-12 flex-1 rounded-xl bg-card px-4 text-base text-ink dark:bg-card-dark dark:text-ink-dark placeholder:text-muted dark:placeholder:text-muted-dark"
+      className="min-h-12 flex-1 rounded-xl bg-card px-4 text-[16px] text-ink dark:bg-card-dark dark:text-ink-dark placeholder:text-muted dark:placeholder:text-muted-dark"
     />
   );
 }

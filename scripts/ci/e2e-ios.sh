@@ -26,15 +26,6 @@ show_faces() {
 trap stop_faces EXIT
 show_faces
 step "Running the flows"
-run_flows() {
-  limit 1080 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
-    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
-}
-# Without its driver Maestro has not run any flow yet.
-run_with_driver() {
-  run_flows "$1" || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
-    step "The test driver did not start. Trying again" && run_flows "$1"; }
-}
 report_failure() {
   step "Failed"
   cat "$RESULTS/faces.txt"
@@ -51,17 +42,36 @@ report_failure() {
   # Maestro also reports a slow start as a crash. A real one leaves a report.
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
+  step "The program that receives images from other apps"
+  xcrun simctl spawn "$device" log show --last 40m --style compact --predicate \
+    'process == "ShareExtension" OR (eventMessage CONTAINS "ShareExtension" AND process IN {"SpringBoard", "runningboardd", "pkd", "ReportCrash"})' \
+    > "$RESULTS/share-extension.txt" || true
+  head -80 "$RESULTS/share-extension.txt" | cut -c1-300
+  head -c 6000 ~/Library/Logs/DiagnosticReports/ShareExtension* 2> /dev/null || true
+  step "What iOS did with reminders"
+  xcrun simctl spawn "$device" log show --last 10m --style compact --predicate \
+    'process == "SpringBoard" AND eventMessage CONTAINS "com.solodevabu.screenshotorganizer"' |
+    grep -iE 'notif|launch|open|bootstrap' | tail -80 | cut -c1-300 || true
   # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
   # itself reported.
   step "Taps, photo permission and the app's own errors"
   find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping|etting permissions' {} + | cut -c1-200 || true
-  xcrun simctl spawn "$device" log show --last 20m --predicate \
+  xcrun simctl spawn "$device" log show --last 40m --predicate \
     'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
-  xcrun simctl spawn "$device" log show --last 20m --predicate \
+  xcrun simctl spawn "$device" log show --last 40m --predicate \
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
 run_with_driver .maestro || report_failure
+# The form for a new event, which .maestro/quick-actions.yaml opens at its end.
+if ! xcrun simctl spawn "$device" log show --last 40m --predicate \
+  'process == "ScreenshotOrganizer" AND eventMessage CONTAINS "UIHostedScene-com.apple.calendar.EventKitUIRemoteUIExtension"' |
+  grep 'ScreenshotOrganizer: (.*EventKitUIRemoteUIExtension' > /dev/null; then
+  echo "::error::The calendar form did not open"
+  report_failure
+fi
+run_with_driver .maestro/last/reminders.yaml || report_failure
+run_with_driver .maestro/last/cleanup.yaml || report_failure
 run_with_driver .maestro/last/move-to-vault.yaml || report_failure
 step "Installing the app over itself, as an update does"
 # iOS then moves the app's files to another folder. Stored addresses must still work.

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 
 import { Body, Button, Page } from '@/components/ui';
+import { ReminderObserver } from '@/features/reminders/reminder-observer';
 import { useDatabaseStatus } from '@/features/startup/database-status';
 
 // What shows for a moment while a screen opens. The default is light, also in dark mode.
@@ -58,9 +59,14 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="screenshot/[id]" options={withHeader} />
+        <Stack.Screen name="reminder/[id]" options={{ ...withHeader, title: 'Remind me' }} />
+        <Stack.Screen name="reminders" options={{ ...withHeader, title: 'Reminders' }} />
+        <Stack.Screen name="cleanup/index" options={withHeader} />
+        <Stack.Screen name="cleanup/[section]" options={withHeader} />
         <Stack.Screen name="album/[kind]" options={withHeader} />
         <Stack.Screen name="viewer/[id]" options={{ animation: 'fade' }} />
       </Stack>
+      <ReminderObserver />
     </ThemeProvider>
   );
 }

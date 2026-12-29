@@ -7,6 +7,7 @@ import { NativeImage } from '@engine';
 import { Chip, ChipRow } from '@/components/chip';
 import { LinkButton } from '@/components/link-button';
 import { Body, Card, PAGE_END, Title } from '@/components/ui';
+import { useOneColumn } from '@/components/use-one-column';
 import type { Reader } from '@/db/types';
 import { VaultCard } from '@/features/vault/vault-card';
 
@@ -30,9 +31,9 @@ function Favorites() {
       accessibilityRole="button"
       accessibilityLabel={`Favorites, ${countLabel(count)}`}
       onPress={() => router.push({ pathname: '/album/[kind]', params: { kind: 'favorites' } })}
-      className="mx-5 min-h-14 flex-row items-center justify-between rounded-2xl bg-card px-4 active:opacity-80 dark:bg-card-dark"
+      className="mx-5 min-h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-card px-4 active:opacity-80 dark:bg-card-dark"
     >
-      <Text className="text-lg font-semibold text-ink dark:text-ink-dark">★ Favorites</Text>
+      <Text className="shrink text-lg font-semibold text-ink dark:text-ink-dark">★ Favorites</Text>
       <Text className="text-sm text-muted dark:text-muted-dark">{count.toLocaleString('en')}</Text>
     </Pressable>
   );
@@ -55,7 +56,7 @@ function Tags() {
   );
 }
 
-function CollectionTile({ group }: { group: Group }) {
+function CollectionTile({ group, isWide }: { group: Group; isWide: boolean }) {
   const isPinned = group.is_pinned === 1;
   return (
     <Pressable
@@ -66,7 +67,7 @@ function CollectionTile({ group }: { group: Group }) {
         router.push({ pathname: '/album/[kind]', params: { kind: 'collection', id: group.id } })
       }
       // Half the width, also for the last one of an uneven number.
-      className="max-w-[50%] flex-1 p-1.5 active:opacity-80"
+      className={`${isWide ? 'mx-3.5' : 'max-w-[50%] flex-1'} p-1.5 active:opacity-80`}
     >
       <View className="overflow-hidden rounded-2xl bg-card dark:bg-card-dark">
         <View className="h-28">
@@ -95,14 +96,17 @@ export function CollectionsScreen() {
   const insets = useSafeAreaInsets();
   const collections = useLive(loadCollections);
   const [isNaming, setIsNaming] = useState(false);
+  const isWide = useOneColumn();
   return (
     <View className="flex-1 bg-surface dark:bg-surface-dark">
       <FlatList
         data={collections ?? NOTHING}
-        numColumns={2}
+        // A list cannot change its number of columns, so another number makes a new list.
+        key={isWide ? 'one' : 'two'}
+        numColumns={isWide ? 1 : 2}
         keyExtractor={(group) => String(group.id)}
-        renderItem={({ item }) => <CollectionTile group={item} />}
-        columnWrapperStyle={{ paddingHorizontal: 14 }}
+        renderItem={({ item }) => <CollectionTile group={item} isWide={isWide} />}
+        columnWrapperStyle={isWide ? undefined : { paddingHorizontal: 14 }}
         initialNumToRender={8}
         windowSize={5}
         contentContainerStyle={{

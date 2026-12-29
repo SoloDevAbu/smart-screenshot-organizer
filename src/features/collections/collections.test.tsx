@@ -55,6 +55,18 @@ it('creates a collection and shows it', async () => {
   expect(screen.queryByTestId('group-name')).toBeNull();
 });
 
+it('shows collections in one column when the text of the phone is very large', async () => {
+  await addToNewGroup(mockDatabase, 'collection', 'Trips', [1]);
+  const useSize = jest.spyOn(jest.requireActual('react-native'), 'useWindowDimensions');
+  useSize.mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+  await render(<CollectionsScreen />);
+  expect((await screen.findByTestId('collection')).props.className).toContain('max-w-[50%]');
+  useSize.mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 3.1 });
+  await screen.rerender(<CollectionsScreen />);
+  expect(screen.getByTestId('collection').props.className).not.toContain('max-w-[50%]');
+  useSize.mockRestore();
+});
+
 it('takes screenshots out of a collection, moves them, and deletes only the collection', async () => {
   await addToNewGroup(mockDatabase, 'collection', 'Trips', [1, 2]);
   await addToNewGroup(mockDatabase, 'collection', 'Work', []);

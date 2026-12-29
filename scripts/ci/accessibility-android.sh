@@ -12,8 +12,12 @@ SCREENS=(
   collections:collections
   favorites:album/favorites
   settings:settings
+  storage:cleanup
+  copies:cleanup/copies
   detail:screenshot/1
   viewer:viewer/1
+  reminder:reminder/1
+  reminders:reminders
   vault:vault
 )
 

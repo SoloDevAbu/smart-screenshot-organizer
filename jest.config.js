@@ -16,6 +16,7 @@ module.exports = {
   moduleNameMapper: {
     '^@engine$': '<rootDir>/modules/screenshot-engine',
     '^@vault$': '<rootDir>/modules/private-vault',
+    '^@phone$': '<rootDir>/modules/phone-actions',
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
     '^@/(.*)$': '<rootDir>/src/$1',
   },

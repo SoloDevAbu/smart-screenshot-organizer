@@ -5,6 +5,7 @@ import { Chip } from '@/components/chip';
 import { Body, Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES, type Category, type EntityKind } from '@/db/types';
+import { ItemActions } from '@/features/actions/item-actions';
 
 import { useLibrary } from '@/features/library/library-store';
 
@@ -97,12 +98,15 @@ export function ScreenshotDetails({ id }: { id: number }) {
       </Card>
       {facts.items.length === 0 ? null : (
         <Card title="Found in this screenshot">
-          {facts.items.map(({ kind, value, label }) => (
-            <View key={`${kind} ${value}`} className="py-1">
-              <Text className="text-sm text-muted dark:text-muted-dark">{KIND_LABELS[kind]}</Text>
-              <Text selectable className="text-base text-ink dark:text-ink-dark">
-                {label}
+          {facts.items.map((item) => (
+            <View key={`${item.kind} ${item.value}`} className="py-1">
+              <Text className="text-sm text-muted dark:text-muted-dark">
+                {KIND_LABELS[item.kind]}
               </Text>
+              <Text selectable className="text-base text-ink dark:text-ink-dark">
+                {item.label}
+              </Text>
+              <ItemActions item={item} screenshotId={id} />
             </View>
           ))}
         </Card>

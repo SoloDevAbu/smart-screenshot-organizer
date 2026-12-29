@@ -5,13 +5,15 @@ name: Several screenshots go into a collection and get a tag
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
     timeout: 60000
+# On a busy Mac, an app that is still loading its images can take a long press for a tap.
+- waitForAnimationToEnd: { timeout: 15000 }
 - longPressOn: { id: screenshot-tile, index: 0 }
 - extendedWaitUntil:
     visible: 1 selected
     timeout: 20000
 - tapOn: Select all
 - extendedWaitUntil:
-    visible: 3 selected
+    visible: 4 selected
     timeout: 20000
 - takeScreenshot: collections-selecting
 - tapOn: { id: select-collections }
@@ -38,11 +40,11 @@ name: Several screenshots go into a collection and get a tag
 # The same collection and favorites on the tab.
 - tapOn: Collections
 - extendedWaitUntil:
-    visible: Trips, 3 screenshots
+    visible: Trips, 4 screenshots
     timeout: 20000
 - assertVisible: Favorites, 1 screenshot
 - takeScreenshot: collections-tab
-- tapOn: Trips, 3 screenshots
+- tapOn: Trips, 4 screenshots
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
     timeout: 20000

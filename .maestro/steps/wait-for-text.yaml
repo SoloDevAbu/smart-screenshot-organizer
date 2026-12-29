@@ -1,0 +1,7 @@
+appId: com.solodevabu.screenshotorganizer
+---
+# The category appears once the text is read, which can need over a minute on a busy simulator.
+# Without waiting, a flow scrolls past the place where the things found in the text appear.
+- extendedWaitUntil:
+    visible: 'Category: .*'
+    timeout: 150000

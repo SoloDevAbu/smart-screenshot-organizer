@@ -15,14 +15,52 @@ name: Pictures of the screens with the largest text
 - tapOn: Search
 - assertVisible: { id: search-field }
 - takeScreenshot: large-text-search
+- tapOn: { id: search-field }
+- runFlow: { file: ../steps/type-search.yaml, env: { WORDS: trip } }
+- extendedWaitUntil:
+    visible: { id: search-summary }
+    timeout: 20000
+- takeScreenshot: large-text-typed
+- pressKey: Enter
 - tapOn: Collections
+- tapOn: { id: new-collection }
+- extendedWaitUntil:
+    visible: { id: group-name }
+    timeout: 20000
+- inputText: Trips
+- takeScreenshot: large-text-name
+- pressKey: Enter
+- scrollUntilVisible:
+    element: { id: collection }
+- takeScreenshot: large-text-collection
 - scrollUntilVisible:
     element: Open the vault
 - takeScreenshot: large-text-collections
 - tapOn: Settings
 - assertVisible: Everything stays on this phone
 - takeScreenshot: large-text-settings
+- scrollUntilVisible:
+    element: { id: open-storage }
+    # Otherwise the button can still be behind the tab bar.
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: open-storage }
+- extendedWaitUntil:
+    visible: { id: storage-total }
+    timeout: 20000
+- takeScreenshot: large-text-storage
+- scrollUntilVisible:
+    element: Space by category
+    timeout: 60000
+- takeScreenshot: large-text-storage-charts
+- tapOn: Back
 - tapOn: Library
+- longPressOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+- takeScreenshot: large-text-selecting
+- tapOn: Cancel
 - tapOn: { id: screenshot-tile, index: 0 }
 - extendedWaitUntil:
     visible: { id: screenshot-preview }
@@ -31,3 +69,35 @@ name: Pictures of the screens with the largest text
     element: 'Category: .*'
     timeout: 60000
 - takeScreenshot: large-text-detail
+- scrollUntilVisible:
+    element: { id: add-reminder }
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: add-reminder }
+- assertVisible: { id: reminder-time }
+- takeScreenshot: large-text-reminder
+- scrollUntilVisible:
+    element: { id: save-reminder }
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: large-text-reminder-end
+- tapOn: { id: save-reminder }
+- tapOn: { text: Allow, optional: true }
+- extendedWaitUntil:
+    notVisible: { id: save-reminder }
+    timeout: 20000
+# The new reminder is above the button that was tapped. Slow drags do not run past it.
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: reminder-upcoming }
+    commands:
+      - swipe: { start: '50%,40%', end: '50%,65%', duration: 1500 }
+- assertVisible: { id: reminder-upcoming }
+- takeScreenshot: large-text-reminder-card
+- openLink: screenshotorganizer://reminders
+- tapOn: { text: Open, optional: true }
+- extendedWaitUntil:
+    visible: 'Open screenshot: .*'
+    timeout: 20000
+- takeScreenshot: large-text-reminders

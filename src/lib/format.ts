@@ -2,10 +2,12 @@
 const MONTH = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' });
 const DAY = new Intl.DateTimeFormat('en', { dateStyle: 'long' });
 const DAY_AND_TIME = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
+const CLOCK = new Intl.DateTimeFormat('en', { timeStyle: 'short' });
 
 export const formatMonth = (time: number) => MONTH.format(time);
 export const formatDay = (time: number) => DAY.format(time);
 export const formatDateTime = (time: number) => DAY_AND_TIME.format(time);
+export const formatClock = (time: number) => CLOCK.format(time);
 
 /** Decimal units, like the settings of both phone systems. */
 export function formatBytes(bytes: number): string {

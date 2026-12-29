@@ -1,6 +1,8 @@
 import { Alert, Linking, Platform } from 'react-native';
 
 import { Body, Button, Card, Page } from '@/components/ui';
+import { RemindersSettings } from '@/features/reminders/reminders-settings';
+import { StorageCard } from '@/features/cleanup/storage-card';
 import { EngineCheck } from '@/features/settings/engine-check';
 
 const PRIVACY_POLICY =
@@ -26,6 +28,8 @@ export default function SettingsScreen() {
         <Button label="Privacy policy" onPress={() => void openPrivacyPolicy()} />
         <Body>Opens in your browser.</Body>
       </Card>
+      <RemindersSettings />
+      <StorageCard />
       <EngineCheck />
     </Page>
   );

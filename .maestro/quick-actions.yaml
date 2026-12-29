@@ -1,0 +1,59 @@
+appId: com.solodevabu.screenshotorganizer
+name: Things found in a screenshot open in other apps
+---
+- runFlow: steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+# The chat, which has a link and a phone number.
+- tapOn: { id: screenshot-tile, index: 2 }
+- runFlow: steps/wait-for-text.yaml
+- scrollUntilVisible:
+    element: 'Message: .*7788'
+    timeout: 60000
+- takeScreenshot: actions-chat
+- assertVisible: 'Open: .*harbour-kitchen.*'
+- tapOn: 'Copy: .*7788'
+- assertVisible: 'Copied: .*7788'
+# The simulator has no phone app.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: 'Call: .*7788'
+      - extendedWaitUntil:
+          visible: .*555.*010.*7788.*
+          timeout: 20000
+      - takeScreenshot: actions-call
+      - launchApp: { stopApp: false }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: 'Call: .*7788'
+      - assertVisible: No app on this phone could open this.
+      - tapOn: Back
+- runFlow:
+    when: { platform: Android }
+    commands: [back]
+
+# The payment, which has a date.
+- tapOn: { id: screenshot-tile, index: 0 }
+- runFlow: steps/wait-for-text.yaml
+- scrollUntilVisible:
+    element: 'Add to calendar: .*'
+    timeout: 60000
+- tapOn: 'Add to calendar: .*'
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      # iOS draws the form in another process, which Maestro cannot always look into. Then
+      # scripts/ci/e2e-ios.sh still checks that the form was opened.
+      - extendedWaitUntil:
+          visible: New Event|New
+          timeout: 30000
+          optional: true
+      - takeScreenshot: actions-calendar
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - waitForAnimationToEnd
+      - takeScreenshot: actions-calendar

@@ -21,6 +21,7 @@ npm run verify    # types, lint, formatting and tests
 | `src/db`                    | SQLite schema, upgrades and queries                                                      |
 | `modules/screenshot-engine` | Kotlin and Swift: text recognition, image hashing, background worker, sharing in and out |
 | `modules/private-vault`     | Kotlin and Swift: encrypted storage for private screenshots                              |
+| `modules/phone-actions`     | Kotlin and Swift: reminders and the form for calendar events                             |
 | `scripts/ci`                | What CI runs. Each script also works locally                                             |
 
 The `android` and `ios` folders are generated from `app.json` and are not committed.

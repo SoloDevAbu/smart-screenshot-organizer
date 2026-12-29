@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { Body, Button, Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
+import { useReminders } from '@/features/reminders/reminders';
 
 import { moveToVault } from './move-to-vault';
 import { messageOf } from './vault-store';
@@ -12,6 +13,9 @@ import { ErrorText } from './vault-ui';
 
 /** The action on the detail screen that hides a screenshot in the vault. */
 export function MoveToVaultCard({ row, onMoved }: { row: ScreenshotRow; onMoved: () => void }) {
+  const reminders = useReminders(
+    (state) => state.items.filter((item) => item.screenshot_id === row.id).length,
+  );
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +40,13 @@ export function MoveToVaultCard({ row, onMoved }: { row: ScreenshotRow; onMoved:
           ? ' Edits you made in Photos can no longer be undone. Photos keeps the screenshot under Recently Deleted until you clear it there.'
           : ''}
       </Body>
+      {reminders === 0 ? null : (
+        <Body>
+          {reminders === 1
+            ? 'Its reminder will be deleted.'
+            : `Its ${reminders} reminders will be deleted.`}
+        </Body>
+      )}
       {error === null ? null : <ErrorText>{error}</ErrorText>}
       {row.status === ScreenshotStatus.Pending ? (
         // Its text could arrive after the move, and would then stay on the phone unencrypted.

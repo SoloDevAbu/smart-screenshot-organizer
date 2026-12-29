@@ -8,6 +8,7 @@ import { Body, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
 import { FilingCard } from '@/features/collections/filing-card';
 import { ScreenshotDetails } from '@/features/organize/screenshot-details';
+import { RemindersCard } from '@/features/reminders/reminders-card';
 import { MoveToVaultCard } from '@/features/vault/move-to-vault-card';
 import { formatBytes, formatDateTime, formatDay } from '@/lib/format';
 
@@ -85,6 +86,7 @@ export function DetailScreen() {
           ) : null}
           <FilingCard row={row} />
           {/* Other features add their action buttons and cards here. */}
+          <RemindersCard screenshotId={row.id} />
           <ScreenshotText row={row} />
           <Details row={row} />
           <MoveToVaultCard

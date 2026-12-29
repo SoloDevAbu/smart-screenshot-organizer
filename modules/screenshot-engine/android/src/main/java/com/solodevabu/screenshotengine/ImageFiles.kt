@@ -11,12 +11,27 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import kotlin.math.sqrt
 
 /** Opens and decodes images. Everything here blocks and throws [IOException] for unusable images. */
 object ImageFiles {
   fun open(context: Context, uri: Uri): InputStream =
     context.contentResolver.openInputStream(uri) ?: throw IOException("Image is not available")
+
+  /** SHA-256 of the file. Reads it in small pieces, so its size does not matter for memory. */
+  fun digest(context: Context, uri: Uri): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    open(context, uri).use { stream ->
+      val piece = ByteArray(64 * 1024)
+      while (true) {
+        val count = stream.read(piece)
+        if (count < 0) break
+        digest.update(piece, 0, count)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+  }
 
   /** The size stored in the file, read without decoding the image. */
   fun size(context: Context, uri: Uri): Size {
