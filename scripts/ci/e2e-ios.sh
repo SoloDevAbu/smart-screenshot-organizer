@@ -13,26 +13,29 @@ twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
 # started. The app says so and tries again, but the flows would fail. So this waits until the app has
 # read every test image once. Usually that takes seconds.
 wait_for_photos() {
-  local goal database start=$SECONDS opened=-120 finished=0
+  local goal database start=$SECONDS finished=0 waiting=0 given_up=0
   goal=$(find .maestro/media -name '*.png' | wc -l)
   database="$(xcrun simctl get_app_container "$device" "$APP_ID" data)/Library/Application Support/database/organizer.db"
   xcrun simctl privacy "$device" grant photos "$APP_ID"
+  limit 90 xcrun simctl launch "$device" "$APP_ID"
   while [ "$finished" -lt "$goal" ]; do
     if [ $((SECONDS - start)) -gt 900 ]; then
       echo "::error::Photos handed over only $finished of $goal images in 15 minutes"
       return 1
     fi
-    # After three tries the app leaves an image alone until it is opened again.
-    if [ $((SECONDS - opened)) -ge 120 ]; then
-      xcrun simctl terminate "$device" "$APP_ID" 2> /dev/null || true
-      limit 90 xcrun simctl launch "$device" "$APP_ID" || true
-      opened=$SECONDS
-    fi
     sleep 2
     # Asking for a file that is not there yet would create it.
     [ -f "$database" ] || continue
-    finished=$(/usr/bin/sqlite3 -readonly -cmd '.timeout 5000' "$database" \
-      'SELECT COUNT(*) FROM screenshots WHERE status = 1' || echo 0)
+    IFS='|' read -r finished waiting given_up < <(/usr/bin/sqlite3 -readonly -cmd '.timeout 5000' "$database" \
+      'SELECT COUNT(*) FILTER (WHERE status = 1), COUNT(*) FILTER (WHERE status = 0), COUNT(*) FILTER (WHERE status = 3) FROM screenshots') ||
+      { finished=0; continue; }
+    # After three tries the app leaves an image alone until it is opened again. Never stop it in the
+    # middle of a try: it would take that for a crash caused by the image.
+    if [ "$waiting" = 0 ] && [ "$given_up" != 0 ]; then
+      xcrun simctl terminate "$device" "$APP_ID" || true
+      limit 90 xcrun simctl launch "$device" "$APP_ID"
+      sleep 10 # Until it has put them back in the queue.
+    fi
   done
   step "The app read all $goal test images after $((SECONDS - start)) s"
   xcrun simctl terminate "$device" "$APP_ID" || true
