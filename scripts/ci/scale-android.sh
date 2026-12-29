@@ -93,7 +93,11 @@ adb shell am start -W -n "$APP_ID/.MainActivity" | grep TotalTime
 sleep 3
 for round in 1 2 3 4 5 6 7 8; do
   # A quicker swipe can count as a tap, which opens a screenshot.
-  for _ in 1 2 3 4 5; do adb shell input swipe 540 1700 540 300 150; done
+  # The pause lets the list roll on, as it does under a finger.
+  for _ in 1 2 3 4 5; do
+    adb shell input swipe 540 1700 540 300 150
+    sleep 1
+  done
   measure
 done
 adb exec-out screencap -p > "$RESULTS/scale-scrolled.png"
