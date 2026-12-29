@@ -61,7 +61,7 @@ export function actionsFor(
   if (kind === 'url' && /^https?:\/\//i.test(value)) actions.push(open('Open', value));
   if (kind === 'phone') actions.push(open('Call', `tel:${value}`), open('Message', `sms:${value}`));
   if (kind === 'email') {
-    const address = encodeURIComponent(value).replace('%40', '@');
+    const address = value.split('@').map(encodeURIComponent).join('@');
     actions.push(open('Write email', `mailto:${address}`));
   }
   if (kind === 'address') actions.push(open('Show on map', mapAddress(value)));
