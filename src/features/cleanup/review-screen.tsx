@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body, Button, Card } from '@/components/ui';
+import { announce, Body, Button, Card, LiveText } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import type { Database } from '@/db/types';
 import { formatBytes } from '@/lib/format';
@@ -189,7 +189,9 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
         const message = `${warning}This cannot be undone.`;
         if (!(await ask(`Delete ${formatCount(chosen.length)}?`, message))) return;
       }
-      await deleteSelected(db, review, selected);
+      if (await deleteSelected(db, review, selected)) {
+        announce(`Deleted ${formatCount(chosen.length)}`);
+      }
     });
   const keepThese = (kept: readonly ReviewItem[]) =>
     run((db) =>
@@ -268,11 +270,7 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
         className="gap-2 border-t border-card px-5 pt-3 dark:border-card-dark"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
-        {problem ? (
-          <Text accessibilityLiveRegion="polite" className="text-sm text-ink dark:text-ink-dark">
-            {problem}
-          </Text>
-        ) : null}
+        {problem ? <LiveText isError>{problem}</LiveText> : null}
         {chosen.length > 0 ? (
           <>
             <Button

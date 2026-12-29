@@ -5,10 +5,11 @@ import { Platform } from 'react-native';
 // same space again on some tabs, so their titles sit too low. Android's automatic space is right.
 const ownInsets = Platform.OS === 'ios';
 
+// Android shows only the open tab's name by itself, and leaves people guessing at the other icons.
 // Android icons are small vector files in the native module. `md` would add a whole icon font.
 export default function TabLayout() {
   return (
-    <NativeTabs>
+    <NativeTabs labelVisibilityMode="labeled">
       <NativeTabs.Trigger name="index" disableAutomaticContentInsets={ownInsets}>
         <NativeTabs.Trigger.Icon sf="photo.on.rectangle" drawable="ic_tab_library" />
         <NativeTabs.Trigger.Label>Library</NativeTabs.Trigger.Label>

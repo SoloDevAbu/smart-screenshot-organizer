@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { Body, Button, Card, Page } from '@/components/ui';
+import { Body, Button, Card, Page, Title } from '@/components/ui';
 import { useIndexProgress } from '@/features/indexing/progress';
 
 import {
@@ -52,9 +52,7 @@ function Header() {
   return (
     <View className="gap-4 px-5 pb-2">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="text-3xl font-bold text-ink dark:text-ink-dark">
-          Library
-        </Text>
+        <Title>Library</Title>
         {remaining > 0 ? (
           <Text className="text-sm text-muted dark:text-muted-dark">
             Reading text, {remaining.toLocaleString('en')} to go. You can keep using the app.

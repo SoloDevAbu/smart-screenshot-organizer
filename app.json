@@ -69,7 +69,8 @@
           }
         }
       ],
-      "./plugins/with-debug-internet"
+      "./plugins/with-debug-internet",
+      "./plugins/with-no-phone-transfer"
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }

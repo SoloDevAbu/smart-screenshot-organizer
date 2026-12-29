@@ -2,7 +2,7 @@ import { setStringAsync } from 'expo-clipboard';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
-import { Body, Button, Card } from '@/components/ui';
+import { announce, Body, Button, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
 
 const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
@@ -10,7 +10,7 @@ const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
   [ScreenshotStatus.Indexed]: 'No text was found in this screenshot.',
   [ScreenshotStatus.Failed]: 'This image could not be read.',
   [ScreenshotStatus.OnlyInCloud]:
-    'This screenshot is only in iCloud. Its text is read once iOS has put it back on this phone.',
+    'iOS does not hand over this screenshot yet, usually because it is only in iCloud. The app tries again each time it starts.',
 };
 
 /** The recognized text, with a button to copy all of it. Parts can be selected by hand. */
@@ -20,6 +20,7 @@ export function ScreenshotText({ row }: { row: ScreenshotRow }) {
   const copy = async () => {
     await setStringAsync(row.text);
     setCopied(row.text);
+    announce('Copied');
   };
   return (
     <Card title="Text">
