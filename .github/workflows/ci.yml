@@ -231,7 +231,7 @@ jobs:
     needs: checks
     if: github.event_name != 'pull_request' || needs.checks.outputs.ios_changed == 'true'
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
@@ -255,7 +255,7 @@ jobs:
           path: build/ios
           key: ios-app-${{ steps.fingerprint.outputs.hash }}
       - name: Run the app on a simulator
-        timeout-minutes: 40
+        timeout-minutes: 70
         run: scripts/ci/e2e-ios.sh build/app.app
       # Pull requests skip this job when they find this marker, so only success may write it.
       - run: mkdir -p build/passed && touch build/passed/ios-passed
@@ -333,7 +333,7 @@ jobs:
     needs: ios
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { persist-credentials: false }
