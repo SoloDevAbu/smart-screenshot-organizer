@@ -1,6 +1,8 @@
 /** @jest-environment node */
 import { Asset } from 'expo-media-library';
 
+import { Alert, Platform } from 'react-native';
+
 import { findExisting } from '@engine';
 import { migrate } from '@/db/migrations';
 import { countScreenshots } from '@/db/screenshots';
@@ -16,7 +18,10 @@ jest.mock('expo-media-library', () => ({
   ),
 }));
 jest.mock('./library-store', () => ({ reloadLibrary: jest.fn() }));
-jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+jest.mock('react-native', () => ({
+  Alert: { alert: jest.fn() },
+  Platform: { OS: 'android', Version: 36 },
+}));
 
 const rows = [1, 2].map((id) => ({ id, asset_id: `${id}0`, uri: `content://${id}0` }));
 let db: Database;
@@ -78,4 +83,21 @@ it('asks again for every 2,000, and stops when the person declines', async () =>
   expect(jest.mocked(Asset.delete).mock.calls.map(([assets]) => assets.length)).toEqual([
     2000, 2000,
   ]);
+});
+
+it('asks by itself on Android 10 and older, where the system does not', async () => {
+  const replaced = jest.replaceProperty(Platform, 'Version', 29);
+  jest.mocked(findExisting).mockResolvedValue([]);
+  const answer = (index: number) =>
+    jest
+      .mocked(Alert.alert)
+      .mockImplementationOnce((_title, _text, buttons) => buttons?.[index]?.onPress?.());
+  answer(0);
+  expect(await deleteScreenshots(db, rows)).toBe(false);
+  expect(Asset.delete).not.toHaveBeenCalled();
+  answer(1);
+  expect(await deleteScreenshots(db, rows)).toBe(true);
+  expect(Alert.alert).toHaveBeenCalledTimes(2);
+  expect(Asset.delete).toHaveBeenCalledTimes(1);
+  replaced.restore();
 });

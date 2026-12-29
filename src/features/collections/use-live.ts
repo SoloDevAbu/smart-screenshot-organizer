@@ -11,6 +11,9 @@ const useRevision = create(() => ({ revision: 0 }));
 export const announceChange = () =>
   useRevision.setState((state) => ({ revision: state.revision + 1 }));
 
+/** For screens that keep their data in a store of their own. */
+export const subscribeToChanges = (listener: () => void) => useRevision.subscribe(listener);
+
 /** A value that is different whenever collections, tags or the library have changed. */
 export function useChanges() {
   const revision = useRevision((state) => state.revision);

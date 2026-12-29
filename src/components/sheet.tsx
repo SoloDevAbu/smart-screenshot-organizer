@@ -48,7 +48,7 @@ export function Sheet({
         />
         <View
           accessibilityViewIsModal
-          className="gap-2 rounded-t-3xl bg-surface px-5 pt-3 dark:bg-surface-dark"
+          className="shrink gap-2 rounded-t-3xl bg-surface px-5 pt-3 dark:bg-surface-dark"
           style={{ maxHeight: height * 0.75, paddingBottom: insets.bottom + 16 }}
         >
           <View className="flex-row items-center justify-between gap-4">

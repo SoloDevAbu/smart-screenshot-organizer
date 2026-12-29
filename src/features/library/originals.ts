@@ -1,5 +1,5 @@
 import { Asset } from 'expo-media-library';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import { findExisting } from '@engine';
 import type { Original } from '@/db/screenshots';
@@ -15,15 +15,40 @@ function assetIdOf(row: Original): string {
   return row.asset_id;
 }
 
+/** Before version 11, Android lets apps delete photos without a question. */
+const systemAsks = () => Platform.OS !== 'android' || Number(Platform.Version) >= 30;
+
+function confirmDelete(count: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      count === 1 ? 'Delete this screenshot?' : `Delete ${count.toLocaleString('en')} screenshots?`,
+      'They are deleted from your phone. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Delete', style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
 /**
  * Deletes screenshots from the phone and from the app. The system asks the person once for the whole
  * list, or once for every 2,000. Resolves with false when they decline. Only what they agreed to
  * before that is gone then.
  *
+ * Where the system does not ask, the app does, unless the person has agreed already (`isConfirmed`).
+ *
  * The photo library decides what counts as deleted, not the answer of the system: older Android
  * versions do not report files that could not be deleted.
  */
-export async function deleteScreenshots(db: Database, rows: readonly Original[]): Promise<boolean> {
+export async function deleteScreenshots(
+  db: Database,
+  rows: readonly Original[],
+  { isConfirmed = false } = {},
+): Promise<boolean> {
+  if (rows.length === 0) return true;
+  if (!isConfirmed && !systemAsks() && !(await confirmDelete(rows.length))) return false;
   for (let start = 0; start < rows.length; start += MOST_PER_QUESTION) {
     if (!(await deletePart(db, rows.slice(start, start + MOST_PER_QUESTION)))) return false;
   }

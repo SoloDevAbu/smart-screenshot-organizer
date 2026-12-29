@@ -68,7 +68,7 @@ export async function moveToVault(db: Database, row: Original): Promise<MoveResu
 async function removeOriginal(db: Database, row: Original, copy: string): Promise<MoveResult> {
   let isMoved: boolean;
   try {
-    isMoved = await deleteScreenshots(db, [row]);
+    isMoved = await deleteScreenshots(db, [row], { isConfirmed: true });
   } catch (error) {
     // Without an answer the copy stays: two copies are better than none.
     isMoved = await forgetIfGone(db, row).catch(() => {

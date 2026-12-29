@@ -88,12 +88,24 @@ export async function listScreenshotIds(db: Reader): Promise<number[]> {
   return rows.map((row) => row.id);
 }
 
+/** Those of `ids` that the app can still see. */
+export async function filterAvailable(db: Reader, ids: readonly number[]): Promise<number[]> {
+  const rows = await db.getAllAsync<{ id: number }>(
+    `SELECT id FROM screenshots
+     WHERE is_available = 1 AND id IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify(ids)],
+  );
+  return rows.map((row) => row.id);
+}
+
 /** What it takes to find the images themselves. */
 export type Original = Pick<ScreenshotRow, 'id' | 'asset_id' | 'uri'>;
 
+/** Leaves out hidden ones, because nobody can tell whether those still exist. */
 export const listOriginals = (db: Reader, ids: readonly number[]) =>
   db.getAllAsync<Original>(
-    `SELECT id, asset_id, uri FROM screenshots WHERE id IN (SELECT value FROM json_each(?))
+    `SELECT id, asset_id, uri FROM screenshots
+     WHERE is_available = 1 AND id IN (SELECT value FROM json_each(?))
      ORDER BY taken_at DESC, id DESC`,
     [JSON.stringify(ids)],
   );

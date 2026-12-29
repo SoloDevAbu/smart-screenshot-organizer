@@ -8,6 +8,8 @@ export interface Selection {
   start: (ids?: Iterable<number>) => void;
   /** Starts selecting if necessary. */
   toggle: (id: number) => void;
+  /** Takes out screenshots that are gone. */
+  drop: (ids: readonly number[]) => void;
   stop: () => void;
 }
 
@@ -20,6 +22,16 @@ export function useSelection(): Selection {
       setSelected((before) => {
         const next = new Set(before);
         if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const drop = useCallback(
+    (ids: readonly number[]) =>
+      setSelected((before) => {
+        if (!before || !ids.some((id) => before.has(id))) return before;
+        const next = new Set(before);
+        for (const id of ids) next.delete(id);
         return next;
       }),
     [],
@@ -37,5 +49,5 @@ export function useSelection(): Selection {
       return () => subscription.remove();
     }, [isSelecting, stop]),
   );
-  return { selected, start, toggle, stop };
+  return { selected, start, toggle, drop, stop };
 }

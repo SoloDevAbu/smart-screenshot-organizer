@@ -1,18 +1,18 @@
-import { useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { LinkButton } from '@/components/link-button';
 import { Sheet } from '@/components/sheet';
 import { getDatabase } from '@/db/database';
-import { listOriginals } from '@/db/screenshots';
+import { filterAvailable, listOriginals } from '@/db/screenshots';
 import { CATEGORIES, type Category, type Database } from '@/db/types';
 import type { AlbumSource } from '@/features/collections/album';
 import { FilingSheet, MoveSheet } from '@/features/collections/group-sheets';
 import { removeFromGroup, setFavorite } from '@/features/collections/groups';
 import { announceChange } from '@/features/collections/use-live';
-import { reloadLibrary } from '@/features/library/library-store';
+import { reloadLibrary, useLibrary } from '@/features/library/library-store';
 import { deleteScreenshots } from '@/features/library/originals';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
 import { chooseCategories } from '@/features/organize/organize';
@@ -66,8 +66,25 @@ export function SelectionBar({
   const insets = useSafeAreaInsets();
   const [isBusy, setIsBusy] = useState(false);
   const [open, setOpen] = useState<OpenSheet | null>(null);
-  const { selected, start, stop } = selection;
+  const { selected, start, drop, stop } = selection;
   const ids = useMemo(() => [...(selected ?? [])], [selected]);
+  const library = useLibrary((state) => state.items);
+
+  // Screenshots can disappear while they are selected, also when only a part of them was deleted.
+  useEffect(() => {
+    if (ids.length === 0) return;
+    getDatabase()
+      .then((db) => filterAvailable(db, ids))
+      .then((left) => {
+        if (left.length === ids.length) return;
+        const known = new Set(left);
+        drop(ids.filter((id) => !known.has(id)));
+      })
+      .catch(() => undefined);
+    // Only after a change of the library, not after every tap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library]);
+
   if (selected === null) return null;
 
   /** Stops selecting afterwards, unless `task` resolves with false. */
@@ -125,7 +142,7 @@ export function SelectionBar({
       }}
     >
       <View className="flex-row items-center justify-between gap-4 px-5">
-        <LinkButton label="Cancel" onPress={stop} />
+        <LinkButton label="Cancel" disabled={isBusy} onPress={stop} />
         <Text
           testID="selection-count"
           accessibilityLiveRegion="polite"
@@ -135,7 +152,9 @@ export function SelectionBar({
         </Text>
         <LinkButton label="Select all" disabled={isBusy} onPress={() => void selectAll()} />
       </View>
-      {ids.length === 0 ? null : (
+      {isBusy ? (
+        <ActivityIndicator accessibilityLabel="Working" className="h-11" />
+      ) : ids.length === 0 ? null : (
         <ChipRow>
           {source?.kind === 'favorites' ? (
             <Chip

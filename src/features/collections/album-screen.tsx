@@ -93,11 +93,9 @@ function AlbumView({ source }: { source: AlbumSource }) {
     [source],
   );
   const facts = useLive(load);
-  if (!facts) return null;
-  const { group, count } = facts;
   return (
     <>
-      <Stack.Screen options={{ title: titleOf(source, group) }} />
+      <Stack.Screen options={{ title: titleOf(source, facts?.group ?? null) }} />
       <ScreenshotGrid
         items={items}
         startsAtTop={false}
@@ -107,12 +105,14 @@ function AlbumView({ source }: { source: AlbumSource }) {
         header={
           <View className="px-5">
             <Text className="pt-3 text-sm text-muted dark:text-muted-dark">
-              {countLabel(count)}
+              {facts ? countLabel(facts.count) : ''}
             </Text>
             <View className="flex-row flex-wrap items-center gap-x-6">
-              {count > 0 ? <LinkButton label="Select" onPress={() => selection.start()} /> : null}
-              {source.kind !== 'favorites' && group ? (
-                <GroupActions kind={source.kind} group={group} />
+              {items.length > 0 ? (
+                <LinkButton label="Select" onPress={() => selection.start()} />
+              ) : null}
+              {source.kind !== 'favorites' && facts?.group ? (
+                <GroupActions kind={source.kind} group={facts.group} />
               ) : null}
             </View>
           </View>

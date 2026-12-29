@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { LinkButton } from '@/components/link-button';
 import { Body, Button, Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
+import { subscribeToChanges } from '@/features/collections/use-live';
 import { catchUp } from '@/features/indexing/catch-up';
 import { useIndexProgress } from '@/features/indexing/progress';
 import { useLibrary } from '@/features/library/library-store';
@@ -187,6 +188,9 @@ export function SearchView() {
   const insets = useSafeAreaInsets();
   const { items, answered, refresh, loadMore } = useSearch();
   const selection = useSelection();
+  // Otherwise a change could reach screenshots that are not among the results any more.
+  const { stop } = selection;
+  useEffect(() => stop(), [answered, stop]);
 
   useFocusEffect(
     useCallback(() => {
@@ -207,6 +211,8 @@ export function SearchView() {
         useIndexProgress.subscribe((now, before) => {
           if (now.revision !== before.revision) void refresh();
         }),
+        // Tags were changed.
+        subscribeToChanges(() => void refresh()),
         // Screenshots were added to or removed from the phone.
         useLibrary.subscribe((now, before) => {
           if (now.items !== before.items) void refresh();
