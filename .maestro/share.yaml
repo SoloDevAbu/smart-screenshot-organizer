@@ -11,10 +11,10 @@ name: Images go out to other apps and come in from them
 - extendedWaitUntil:
     visible: 1 selected
     timeout: 20000
-- scrollUntilVisible:
-    element: { id: select-share }
-    direction: RIGHT
-    centerElement: true
+# The buttons do not fit next to each other.
+- swipe:
+    from: { id: select-category }
+    direction: LEFT
 - tapOn: { id: select-share }
 - waitForAnimationToEnd: { timeout: 10000 }
 - takeScreenshot: share-sheet
@@ -36,10 +36,9 @@ name: Images go out to other apps and come in from them
 - extendedWaitUntil:
     visible: 1 selected
     timeout: 20000
-- scrollUntilVisible:
-    element: { id: select-delete }
-    direction: RIGHT
-    centerElement: true
+- swipe:
+    from: { id: select-category }
+    direction: LEFT
 - tapOn: { id: select-delete }
 - extendedWaitUntil:
     visible: Delete this screenshot\?
