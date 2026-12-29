@@ -26,10 +26,10 @@ take() (
   run_with_driver scripts/store/flow.yaml || {
     step "What the test tool did last, and its driver's last words"
     find "$RESULTS/maestro" -name maestro.log -exec grep -vE 'viewHierarchy|deviceInfo|metadata' {} + |
-      tail -60 | cut -c1-300
-    find "$RESULTS/maestro" -name 'xctest_runner*.log' -exec tail -60 {} + | cut -c1-300
+      tail -60 | cut -c1-300 || true
+    find "$RESULTS/maestro" -name 'xctest_runner*.log' -exec tail -60 {} + | cut -c1-300 || true
     xcrun simctl io "$device" screenshot "$RESULTS/at-failure.png" || true
-    log_images
+    log_images || true
     rm -rf "$RESULTS/maestro" "$RESULTS/at-failure.png"
     pkill xcodebuild || true
     start_simulator

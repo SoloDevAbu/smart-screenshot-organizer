@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: store-screenshots-${{ github.ref }}
+  group: store-screenshots-${{ github.ref }}-${{ inputs.devices }}
   cancel-in-progress: true
 
 env:
