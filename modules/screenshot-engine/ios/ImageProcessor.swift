@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 import ImageIO
 import Vision
@@ -37,27 +38,34 @@ enum ImageProcessor {
     }
   }
 
+  /// SHA-256 of the image file. Never downloads one from iCloud.
+  static func digest(uri: String) throws -> String {
+    try autoreleasepool {
+      SHA256.hash(data: try file(uri: uri)).map { String(format: "%02x", $0) }.joined()
+    }
+  }
+
+  private static func file(uri: String) throws -> Data {
+    if uri.hasPrefix(PhotoLibrary.scheme) { return try PhotoLibrary.data(uri: uri) }
+    let url: URL
+    if uri.hasPrefix(ImportedImages.scheme) {
+      url = try ImportedImages.file(uri: uri)
+    } else if let address = URL(string: uri), address.isFileURL {
+      url = address
+    } else {
+      throw ImageError.unsupportedAddress
+    }
+    guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
+      throw ImageError.unreadable
+    }
+    return data
+  }
+
   /// Shrinks while decoding, so the full-size image never exists in memory.
   static func decode(
     uri: String, maxPixels: Double, maxTallPixels: Double
   ) throws -> (image: CGImage, width: Int, height: Int, byteSize: Int) {
-    let data: Data
-    if uri.hasPrefix(PhotoLibrary.scheme) {
-      data = try PhotoLibrary.data(uri: uri)
-    } else {
-      let url: URL
-      if uri.hasPrefix(ImportedImages.scheme) {
-        url = try ImportedImages.file(uri: uri)
-      } else if let address = URL(string: uri), address.isFileURL {
-        url = address
-      } else {
-        throw ImageError.unsupportedAddress
-      }
-      guard let file = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-        throw ImageError.unreadable
-      }
-      data = file
-    }
+    let data = try file(uri: uri)
     let uncached = [kCGImageSourceShouldCache: false] as CFDictionary
     guard
       let source = CGImageSourceCreateWithData(data as CFData, uncached),

@@ -62,6 +62,7 @@ report_failure() {
   exit 1
 }
 run_with_driver .maestro || report_failure
+run_with_driver .maestro/last/cleanup.yaml || report_failure
 run_with_driver .maestro/last/move-to-vault.yaml || report_failure
 step "Installing the app over itself, as an update does"
 # iOS then moves the app's files to another folder. Stored addresses must still work.

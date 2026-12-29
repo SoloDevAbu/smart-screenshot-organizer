@@ -18,6 +18,8 @@ run_flow() {
   maestro test --no-ansi --test-output-dir "$RESULTS/$name" --debug-output "$RESULTS/$name" "$@" "$file"
 }
 photos() { adb shell ls /sdcard/Pictures/Screenshots | grep -c '^Screenshot_'; }
+# One of the test images goes into the vault, the others stay in the library.
+left=$(($(find .maestro/media -name 'Screenshot_*' | wc -l) - 1))
 vault_items() { adb shell "ls /data/data/$APP_ID/files/vault/items" | grep -cE '^[0-9a-f]{32}' || true; }
 
 # Everything a person put into the app, and what it read from the images. A hash that is still the
@@ -47,7 +49,7 @@ run_flow "$old/.maestro/last/move-to-vault.yaml"
 code=$(grep -rhoE 'Recovery code [0-9A-Z-]{34}' "$RESULTS/move-to-vault" | tail -1 | cut -d ' ' -f 3)
 [ -n "$code" ] || fail 'The recovery code is not in the log'
 for _ in $(seq 30); do
-  if [ "$(query 'SELECT COUNT(*) FROM screenshots WHERE status = 1 AND rules_version > 0')" = 2 ]; then break; fi
+  if [ "$(query 'SELECT COUNT(*) FROM screenshots WHERE status = 1 AND rules_version > 0')" = "$left" ]; then break; fi
   sleep 2
 done
 adb shell am force-stop "$APP_ID"
@@ -62,7 +64,7 @@ query 'SELECT 1' > /dev/null
 put_database
 before=$(content)
 echo "$before"
-[ "$(grep -c '^screenshot|' <<< "$before")" = 2 ] || fail 'The older version is not ready'
+[ "$(grep -c '^screenshot|' <<< "$before")" = "$left" ] || fail 'The older version is not ready'
 [ "$(vault_items)" = 1 ] || fail 'The older version has nothing in its vault'
 old_version=$(query 'PRAGMA user_version')
 
@@ -90,7 +92,7 @@ diff <(echo "$before") <(echo "$after") || fail 'The update changed or lost some
 echo "== Killed during a move into the vault, while Android asks whether to delete the photo"
 run_flow .maestro/last/interrupt-move.yaml
 adb shell am force-stop "$APP_ID"
-[ "$(photos)" = 2 ] || fail 'A photo was deleted without an answer'
+[ "$(photos)" = "$left" ] || fail 'A photo was deleted without an answer'
 run_flow .maestro/last/open-vault.yaml -e "CODE=$code"
 echo "Photos: $(photos). In the vault: $(vault_items)"
 # Two copies are better than none, so the finished copy stays.

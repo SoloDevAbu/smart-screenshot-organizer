@@ -62,6 +62,7 @@ interface NativeEngine {
   getLibraryState(): Promise<string | null>;
   listScreenshots(): Promise<PhoneListing>;
   findExisting(assetIds: string[]): Promise<string[]>;
+  digestFile(uri: string): Promise<string>;
   listImported(): Promise<string>;
   deleteImported(uris: string[]): Promise<void>;
   getImportedFile(uri: string): Promise<string>;
@@ -94,6 +95,9 @@ export const listScreenshots = () => native.listScreenshots();
 
 /** Those of `assetIds` that are still in the photo library. */
 export const findExisting = (assetIds: string[]) => native.findExisting(assetIds);
+
+/** SHA-256 of the image file. Files with the same digest are the same, byte for byte. */
+export const digestFile = (uri: string) => native.digestFile(uri);
 
 /**
  * Takes over what other apps shared since the last call. Resolves with every image that was ever

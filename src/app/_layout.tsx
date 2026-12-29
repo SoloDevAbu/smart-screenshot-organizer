@@ -58,6 +58,8 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="screenshot/[id]" options={withHeader} />
+        <Stack.Screen name="cleanup/index" options={withHeader} />
+        <Stack.Screen name="cleanup/[section]" options={withHeader} />
         <Stack.Screen name="album/[kind]" options={withHeader} />
         <Stack.Screen name="viewer/[id]" options={{ animation: 'fade' }} />
       </Stack>

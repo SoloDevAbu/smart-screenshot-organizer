@@ -6,6 +6,7 @@ jest.mock('@engine', () => ({
   getLibraryState: jest.fn(async () => null),
   listScreenshots: jest.fn(async () => ({ items: '[]', volumes: [], index: '' })),
   findExisting: jest.fn(async () => []),
+  digestFile: jest.fn(async (uri: string) => uri),
   listImported: jest.fn(async () => '[]'),
   deleteImported: jest.fn(async () => undefined),
   getImportedFile: jest.fn(async (uri: string) => uri),
