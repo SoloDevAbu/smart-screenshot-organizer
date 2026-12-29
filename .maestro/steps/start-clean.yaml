@@ -10,7 +10,8 @@ name: Start the app as if it was just installed
     commands:
       - launchApp
 # On iPhone, clearing means installing again. A busy simulator can need over half a minute before it
-# starts such an app, and Maestro then reports a crash.
+# starts such an app, and Maestro then reports a crash. Maestro's access to photos can also be lost
+# with the old app, and the app then rightly asks for it. Starting again gives the access again.
 - runFlow:
     when: { platform: iOS }
     commands:
@@ -19,5 +20,6 @@ name: Start the app as if it was just installed
           commands:
             - launchApp
             - extendedWaitUntil:
-                visible: Library
+                visible: { id: screenshot-tile|ask-for-access }
                 timeout: 60000
+            - assertNotVisible: { id: ask-for-access }

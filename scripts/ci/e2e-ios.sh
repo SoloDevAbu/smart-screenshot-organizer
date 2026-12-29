@@ -54,7 +54,7 @@ report_failure() {
   # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
   # itself reported.
   step "Taps, photo permission and the app's own errors"
-  find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping' {} + | cut -c1-200 || true
+  find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping|etting permissions' {} + | cut -c1-200 || true
   xcrun simctl spawn "$device" log show --last 20m --predicate \
     'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
   xcrun simctl spawn "$device" log show --last 20m --predicate \

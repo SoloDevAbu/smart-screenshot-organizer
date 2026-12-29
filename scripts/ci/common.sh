@@ -56,7 +56,7 @@ log_images() {
 # them for images that say nothing else about when they were taken.
 date_test_images() {
   local file stamp
-  for file in .maestro/media/Screenshot_*.png; do
+  for file in "${1:-.maestro/media}"/Screenshot_*.png; do
     stamp=${file##*Screenshot_}
     stamp=${stamp%.png}
     touch -t "${stamp:0:8}${stamp:9:4}.${stamp:13:2}" "$file"

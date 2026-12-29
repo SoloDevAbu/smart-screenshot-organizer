@@ -1,0 +1,61 @@
+appId: com.solodevabu.screenshotorganizer
+name: Pictures for the store pages
+---
+- runFlow: ../../.maestro/steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 120000
+# Reading starts shortly after the first images appear.
+- evalScript: ${var end = Date.now() + 5000; while (Date.now() < end) {}}
+- extendedWaitUntil:
+    notVisible: Reading text.*
+    timeout: 600000
+- takeScreenshot: 1-library
+- tapOn: Search
+- extendedWaitUntil:
+    visible: { id: category-travel }
+    timeout: 60000
+- takeScreenshot: 3-categories
+- tapOn: { id: search-field }
+- inputText: lisbon
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 3 results
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 2-search
+- tapOn: Clear search
+- tapOn: { id: search-field }
+- inputText: sea breeze
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 1 result
+    timeout: 60000
+- tapOn: { id: screenshot-tile }
+- extendedWaitUntil:
+    visible: Screenshot. Opens in full screen
+    timeout: 60000
+- scrollUntilVisible:
+    element: Found in this screenshot
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 4-details
+- runFlow:
+    when: { platform: Android }
+    commands: [back]
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: Back
+- tapOn: Settings
+- extendedWaitUntil:
+    visible: Everything stays on this phone
+    timeout: 20000
+- takeScreenshot: 6-private
+- tapOn: Collections
+- extendedWaitUntil:
+    visible: Open the vault
+    timeout: 20000
+# Not the vault itself: on Android, the app keeps it out of every screenshot.
+- takeScreenshot: 5-collections
