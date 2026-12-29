@@ -59,6 +59,10 @@ class ScreenshotEngineModule : Module() {
       return@Coroutine withContext(Dispatchers.IO) { ScreenshotLibrary.existing(context, assetIds) }
     }
 
+    AsyncFunction("digestFile") Coroutine { uri: String ->
+      return@Coroutine withContext(Dispatchers.IO) { ImageFiles.digest(context, address(uri)) }
+    }
+
     AsyncFunction("setQueue") Coroutine { items: List<QueueItem> ->
       QueueRunner.replace(context, items.map { WorkQueue.Item(it.id, it.stamp, it.uri) })
     }

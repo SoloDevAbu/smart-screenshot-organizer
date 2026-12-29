@@ -6,6 +6,7 @@ jest.mock('@engine', () => ({
   getLibraryState: jest.fn(async () => null),
   listScreenshots: jest.fn(async () => ({ items: '[]', volumes: [], index: '' })),
   findExisting: jest.fn(async () => []),
+  digestFile: jest.fn(async (uri: string) => uri),
   setQueue: jest.fn(async () => undefined),
   hasQueuedWork: jest.fn(async () => false),
   processPending: jest.fn(async () => 0),

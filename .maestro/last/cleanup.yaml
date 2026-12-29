@@ -1,0 +1,45 @@
+appId: com.solodevabu.screenshotorganizer
+name: An exact copy is found and deleted, and the original stays
+---
+# Two of the test screenshots are the same file. Runs after the other flows, because it deletes one.
+- runFlow: ../steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: { id: open-storage }
+# To the end of the page, because the button can still be behind the tab bar.
+- scroll
+- tapOn: { id: open-storage }
+- extendedWaitUntil:
+    visible: { id: storage-total }
+    timeout: 20000
+# Appears once the text of all screenshots was read.
+- extendedWaitUntil:
+    visible: { id: cleanup-copies }
+    timeout: 150000
+- takeScreenshot: cleanup-overview
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: cleanup-charts
+- scrollUntilVisible:
+    element: { id: cleanup-copies }
+    direction: UP
+- tapOn: { id: cleanup-copies }
+- extendedWaitUntil:
+    visible: 2 screenshots
+    timeout: 20000
+- assertVisible: (?s).*the same, byte for byte.*
+- waitForAnimationToEnd
+- takeScreenshot: cleanup-copies
+- assertVisible: Delete 1 screenshot.*
+- tapOn: { id: delete-selected }
+- extendedWaitUntil:
+    visible: Allow|Delete
+    timeout: 30000
+- tapOn: Allow|Delete
+- extendedWaitUntil:
+    visible: All done
+    timeout: 30000
+- takeScreenshot: cleanup-done

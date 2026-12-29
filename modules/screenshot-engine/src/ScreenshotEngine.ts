@@ -55,6 +55,7 @@ interface NativeEngine {
   getLibraryState(): Promise<string | null>;
   listScreenshots(): Promise<PhoneListing>;
   findExisting(assetIds: string[]): Promise<string[]>;
+  digestFile(uri: string): Promise<string>;
   setQueue(items: QueueItem[]): Promise<void>;
   hasQueuedWork(): Promise<boolean>;
   processPending(limit: number): Promise<number>;
@@ -82,6 +83,9 @@ export const listScreenshots = () => native.listScreenshots();
 
 /** Those of `assetIds` that are still in the photo library. */
 export const findExisting = (assetIds: string[]) => native.findExisting(assetIds);
+
+/** SHA-256 of the image file. Files with the same digest are the same, byte for byte. */
+export const digestFile = (uri: string) => native.digestFile(uri);
 
 /**
  * Replaces the on-disk queue, which survives the app being closed. The first item is read first.

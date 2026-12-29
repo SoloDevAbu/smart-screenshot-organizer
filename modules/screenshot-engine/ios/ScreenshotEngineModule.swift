@@ -29,6 +29,11 @@ public class ScreenshotEngineModule: Module {
       try PhotoLibrary.existing(assetIds)
     }
 
+    // Not on the queue that all modules share, because a large file takes a moment.
+    AsyncFunction("digestFile") { (uri: String) -> String in
+      try ImageProcessor.digest(uri: uri)
+    }.runOnQueue(DispatchQueue.global(qos: .utility))
+
     // On this queue no image is in progress.
     AsyncFunction("setQueue") { (items: [QueueItem]) in
       try WorkQueue.shared().replace(items.map { .init(id: $0.id, stamp: $0.stamp, uri: $0.uri) })
