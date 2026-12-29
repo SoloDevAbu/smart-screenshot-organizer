@@ -16,6 +16,8 @@ function toAccess(response: PermissionResponse): PhotoAccess {
   return response.canAskAgain ? 'ask' : 'off';
 }
 
+export const canSeePhotos = (access: PhotoAccess | null) => access !== 'ask' && access !== 'off';
+
 export const getPhotoAccess = async () => toAccess(await getPermissionsAsync(false, ['photo']));
 
 /** Shows the system's own question. */

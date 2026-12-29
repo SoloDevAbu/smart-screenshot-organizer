@@ -1,13 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
   getPermissionsAsync,
   presentPermissionsPicker,
   requestPermissionsAsync,
 } from 'expo-media-library';
 
-import { getLibraryState, listScreenshots } from '@engine';
+import { getLibraryState, listImported, listScreenshots, shareImages } from '@engine';
 import { migrate } from '@/db/migrations';
 import type { Database } from '@/db/types';
+import { listMemberships } from '@/features/collections/groups';
 import { openTestDatabase } from '@/test/node-database';
 
 import { LibraryScreen } from './library-screen';
@@ -20,7 +21,11 @@ jest.mock('expo-media-library', () => ({
   addListener: jest.fn(),
 }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]),
+}));
 let mockDatabase: Database;
 jest.mock('@/db/database', () => ({ getDatabase: async () => mockDatabase }));
 
@@ -38,6 +43,7 @@ beforeEach(async () => {
   close = opened.close;
   await migrate(mockDatabase);
   jest.mocked(getLibraryState).mockResolvedValue('one');
+  jest.mocked(listImported).mockResolvedValue('[]');
   jest.mocked(listScreenshots).mockResolvedValue({
     items: JSON.stringify([
       ['1', november, 1, 1080, 2400, 10, ''],
@@ -68,6 +74,35 @@ it('explains the question first and then shows the screenshots by month', async 
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/screenshot/[id]', params: { id: 2 } });
 });
 
+it('selects several screenshots and changes them together', async () => {
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
+  await refreshLibrary();
+  await render(<LibraryScreen />);
+  await fireEvent(screen.getByLabelText(/Dec 28, 2026/), 'longPress');
+  expect(screen.getByText('1 selected')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText(/Nov 2, 2026/));
+  expect(screen.getByText('2 selected')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText(/Nov 2, 2026/));
+  expect(screen.getByText('1 selected')).toBeOnTheScreen();
+  expect(mockPush).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Select all' }));
+  expect(await screen.findByText('2 selected')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Tags' }));
+  await fireEvent.changeText(await screen.findByTestId('group-name'), '#Work');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+  expect(await screen.findByRole('checkbox', { name: '#Work', checked: true })).toBeOnTheScreen();
+  expect(await listMemberships(mockDatabase, 'tag', [1, 2])).toMatchObject([{ count: 2 }]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByTestId('selection-bar')).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+  await fireEvent.press(screen.getByLabelText(/Nov 2, 2026/));
+  await fireEvent.press(screen.getByRole('button', { name: 'Favorite' }));
+  expect(await screen.findByLabelText(/Nov 2, 2026.*, favorite/)).toBeOnTheScreen();
+  expect(screen.queryByTestId('selection-bar')).toBeNull();
+});
+
 it('reads the photo library again only after a change', async () => {
   jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
   await refreshLibrary();
@@ -92,6 +127,28 @@ it('points to the settings when the system will not ask again', async () => {
   await refreshLibrary();
   await render(<LibraryScreen />);
   expect(screen.getByRole('button', { name: 'Open settings' })).toBeOnTheScreen();
+});
+
+it('shows images from other apps without access to photos', async () => {
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
+  jest.mocked(listImported).mockResolvedValue(JSON.stringify([['imported://a.png', december, 5]]));
+  await refreshLibrary();
+  await refreshLibrary();
+  await render(<LibraryScreen />);
+  expect(screen.getAllByTestId('screenshot-tile')).toHaveLength(3);
+
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(false, 'none', false));
+  await act(() => refreshLibrary());
+  expect(screen.getByText('Photo access is off')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('screenshot-tile')).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Select all' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+  await waitFor(() => expect(shareImages).toHaveBeenCalledWith(['imported://a.png']));
+
+  jest.mocked(listImported).mockResolvedValue('[]');
+  await act(() => refreshLibrary());
+  expect(screen.queryByTestId('screenshot-tile')).toBeNull();
 });
 
 it('says so when the library cannot be updated, and recovers', async () => {

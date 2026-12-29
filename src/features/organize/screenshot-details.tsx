@@ -6,6 +6,8 @@ import { Body, Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES, type Category, type EntityKind } from '@/db/types';
 
+import { useLibrary } from '@/features/library/library-store';
+
 import { CATEGORY_LABELS } from './categories';
 import { chooseCategory, getScreenshotFacts, type ScreenshotFacts } from './organize';
 
@@ -29,6 +31,9 @@ export function ScreenshotDetails({ id }: { id: number }) {
   const [facts, setFacts] = useState<ScreenshotFacts | null>(null);
   const [isChanging, setIsChanging] = useState(false);
 
+  /** Changes after batch actions, which can also change this screenshot's category. */
+  const items = useLibrary((state) => state.items);
+
   const load = useCallback(async () => getScreenshotFacts(await getDatabase(), id), [id]);
 
   useEffect(() => {
@@ -42,7 +47,7 @@ export function ScreenshotDetails({ id }: { id: number }) {
     return () => {
       isCurrent = false;
     };
-  }, [load]);
+  }, [load, items]);
 
   const choose = async (category: Category | null) => {
     try {
