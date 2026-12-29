@@ -19,7 +19,12 @@ take() {
   xcrun simctl install "$device" "$app"
   xcrun simctl addmedia "$device" scripts/store/demo/*.png
   maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/$name" \
-    --debug-output "$RESULTS/$name" scripts/store/flow.yaml || { log_images; return 1; }
+    --debug-output "$RESULTS/$name" scripts/store/flow.yaml || {
+    xcrun simctl io "$device" screenshot "$RESULTS/$name-at-failure.png" || true
+    find "$RESULTS/$name" -name maestro.log -exec tail -60 {} + | cut -c1-400
+    log_images
+    return 1
+  }
   node scripts/store/finish.js "$name" "$RESULTS/$name" "$size"
   xcrun simctl shutdown "$device"
 }
