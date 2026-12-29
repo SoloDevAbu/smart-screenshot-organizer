@@ -52,6 +52,12 @@ run_with_driver() {
 { run_with_driver .maestro && run_with_driver .maestro/last/cleanup.yaml &&
   run_with_driver .maestro/last/move-to-vault.yaml; } || {
   step "Failed"
+  # Shows what every thread of the app is doing, in case it waits for something forever.
+  app_pid=$(pgrep -x ScreenshotOrganizer | head -1 || true)
+  if [ -n "$app_pid" ]; then
+    limit 60 sample "$app_pid" 2 -mayDie -file "$RESULTS/threads.txt" > /dev/null 2>&1 || true
+    grep -vE '^ *$' "$RESULTS/threads.txt" | cut -c1-200 | head -600 || true
+  fi
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images

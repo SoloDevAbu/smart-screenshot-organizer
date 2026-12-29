@@ -24,7 +24,7 @@ function Total({ usage }: { usage: Usage }) {
   return (
     <Card title="Your screenshots">
       <Text testID="storage-total" className="text-4xl font-bold text-ink dark:text-ink-dark">
-        {formatBytes(usage.bytes)}
+        {usage.bytes === 0 && usage.unmeasured > 0 ? 'Measuring…' : formatBytes(usage.bytes)}
       </Text>
       <Body>{formatCount(usage.count)} on this phone.</Body>
       {usage.unmeasured > 0 ? (
@@ -73,8 +73,9 @@ function Cleanup({
     );
   }
   const { sections, total, kept } = suggestions;
+  const nothingYet = remaining > 0 ? 'Nothing to clean up so far' : 'Nothing to clean up';
   return (
-    <Card title={sections.length > 0 ? 'What you could delete' : 'Nothing to clean up'}>
+    <Card title={sections.length > 0 ? 'What you could delete' : nothingYet}>
       {sections.length > 0 ? (
         <Body testID="possible-savings">
           Up to {formatAmount(total)}. You look at everything first, and nothing is deleted without
