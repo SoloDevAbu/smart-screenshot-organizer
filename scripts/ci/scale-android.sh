@@ -3,6 +3,7 @@
 # and that memory and disk use stay inside their limits.
 source "$(dirname "$0")/common.sh"
 source scripts/ci/emulator.sh
+source scripts/ci/app-database.sh
 
 TOTAL=10000
 STOP_AT=2000
@@ -10,18 +11,8 @@ INDEXING_LIMIT_MB=300
 BROWSING_LIMIT_MB=200
 DATABASE_LIMIT_MB=40
 BATCH=20 # As in src/features/indexing/catch-up.ts.
-files="/data/data/$APP_ID/files/SQLite"
 peak=0
 
-fail() { echo "::error::$1"; exit 1; }
-
-# The database is copied first: the emulator has no reliable sqlite3 of its own. The one in the
-# Android tools cannot search text, so the path is written out.
-query() {
-  rm -rf build/scale-db && mkdir -p build/scale-db
-  adb pull "$files/." build/scale-db > /dev/null 2>&1 || true
-  /usr/bin/sqlite3 build/scale-db/organizer.db "$1" 2> /dev/null || true
-}
 # Tries again when the app wrote to the database during the copy.
 count_done() {
   local count
@@ -55,12 +46,7 @@ wait_for() {
 }
 
 node scripts/ci/make-library.js build/library "$TOTAL"
-adb root > /dev/null
-# Android restarts its side of the connection for this.
-for _ in $(seq 30); do
-  if [ "$(adb shell id -u 2> /dev/null)" = 0 ]; then break; fi
-  sleep 1
-done
+become_root
 adb install "$1"
 adb shell mkdir -p /sdcard/Pictures/Screenshots
 adb push build/library/. /sdcard/Pictures/Screenshots/ | tail -1
@@ -80,8 +66,7 @@ echo "Stopped after $before of $TOTAL"
 [ "$before" -lt "$TOTAL" ] || fail 'The app finished before it could be stopped'
 # Marks the finished ones. Reading an image again replaces its hash, and so the mark.
 query "UPDATE screenshots SET phash = 'kept' WHERE status = 1"
-adb push build/scale-db/organizer.db "$files/organizer.db" > /dev/null
-adb shell rm -f "$files/organizer.db-wal" "$files/organizer.db-shm"
+put_database
 
 start_app
 wait_for $TOTAL 2400
@@ -124,14 +109,14 @@ echo "Read only once: $kept of the $before from before the stop"
 [ "$kept" -ge $((before - BATCH)) ] || fail "$((before - kept)) finished screenshots were read again"
 
 # Most test images have no text. This gives all of them the text of real screenshots.
-/usr/bin/sqlite3 build/scale-db/organizer.db "
+/usr/bin/sqlite3 build/app-db/organizer.db "
   CREATE TEMP TABLE sample AS SELECT group_concat(text, ' ') AS text FROM
     (SELECT DISTINCT text FROM screenshots WHERE text <> '' LIMIT 3);
   CREATE TEMP TABLE found AS SELECT DISTINCT kind, value, label FROM entities LIMIT 4;
   INSERT INTO entities (screenshot_id, kind, value, label)
     SELECT s.id, f.kind, f.value || s.id, f.label FROM screenshots s, found f WHERE s.text = '';
   UPDATE screenshots SET text = (SELECT text FROM sample) || ' ' || id WHERE text = '';"
-size=$(du -sm build/scale-db | cut -f1)
+size=$(du -sm build/app-db | cut -f1)
 echo "Database with text in every screenshot: $size MB"
 [ "$size" -le $DATABASE_LIMIT_MB ] || fail "With text, the database is $size MB, the limit is $DATABASE_LIMIT_MB MB"
 if grep -E 'FATAL EXCEPTION|SQLITE_CORRUPT' "$RESULTS/scale-logcat.txt"; then exit 1; fi
