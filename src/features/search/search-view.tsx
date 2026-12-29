@@ -4,7 +4,7 @@ import { AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
-import { Body, Button, Card } from '@/components/ui';
+import { Body, Button, Card, LiveText, Title } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
 import { catchUp } from '@/features/indexing/catch-up';
@@ -109,14 +109,11 @@ function Filters() {
         </ChipRow>
       )}
       {isAnswered ? (
-        <Text
-          testID="search-summary"
-          accessibilityLiveRegion="polite"
-          className="px-5 text-sm text-muted dark:text-muted-dark"
-        >
-          {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}`}
-          {understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''}
-        </Text>
+        <LiveText testID="search-summary" className="px-5">
+          {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}${
+            understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''
+          }`}
+        </LiveText>
       ) : null}
     </View>
   );
@@ -217,12 +214,7 @@ export function SearchView() {
       className="flex-1 bg-surface dark:bg-surface-dark"
       style={{ paddingTop: insets.top + 16 }}
     >
-      <Text
-        accessibilityRole="header"
-        className="px-5 pb-4 text-3xl font-bold text-ink dark:text-ink-dark"
-      >
-        Search
-      </Text>
+      <Title className="px-5 pb-4">Search</Title>
       <SearchField />
       <View className="h-3" />
       <ScreenshotGrid

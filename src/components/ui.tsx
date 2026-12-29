@@ -1,9 +1,30 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Space below the end of a page. The iPhone's tab bar floats over the page. */
 export const PAGE_END = Platform.OS === 'ios' ? 84 : 32;
+
+/** The name of a screen. It is large already, so it grows less than other text and still fits. */
+export function Title({ children, className = '' }: { children: string; className?: string }) {
+  return (
+    <Text
+      accessibilityRole="header"
+      maxFontSizeMultiplier={1.7}
+      className={`text-3xl font-bold text-ink dark:text-ink-dark ${className}`}
+    >
+      {children}
+    </Text>
+  );
+}
 
 /** A scrolling page with a large title. Use for short pages only, never for long lists. */
 export function Page({ title, children }: { title: string; children: ReactNode }) {
@@ -18,9 +39,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
       }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text accessibilityRole="header" className="text-3xl font-bold text-ink dark:text-ink-dark">
-        {title}
-      </Text>
+      <Title>{title}</Title>
       {children}
     </ScrollView>
   );
@@ -43,6 +62,39 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 export function Body({ children, testID }: { children: ReactNode; testID?: string }) {
   return (
     <Text testID={testID} className="text-base leading-6 text-muted dark:text-muted-dark">
+      {children}
+    </Text>
+  );
+}
+
+/** Says something out loud for people who use a screen reader, after what it is saying now. */
+export function announce(message: string): void {
+  AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+}
+
+/** Text that screen readers also say when it appears or changes, wherever the person is. */
+export function LiveText({
+  children,
+  isError = false,
+  className = '',
+  testID,
+}: {
+  children: string;
+  isError?: boolean;
+  className?: string;
+  testID?: string;
+}) {
+  // Only Android has live regions.
+  useEffect(() => {
+    if (Platform.OS === 'ios') announce(children);
+  }, [children]);
+  return (
+    <Text
+      testID={testID}
+      accessibilityLiveRegion="polite"
+      accessibilityRole={isError ? 'alert' : undefined}
+      className={`${isError ? 'text-base text-red-700 dark:text-red-300' : 'text-sm text-muted dark:text-muted-dark'} ${className}`}
+    >
       {children}
     </Text>
   );

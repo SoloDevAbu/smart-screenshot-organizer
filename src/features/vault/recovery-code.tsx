@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { Body, Button } from '@/components/ui';
+import { announce, Body, Button } from '@/components/ui';
 import { copySecret } from '@vault';
 
 import { LinkButton, VaultErrorText } from './vault-ui';
@@ -14,6 +14,12 @@ export const formatCode = (code: string) => code.match(/.{1,4}/g)?.join('-') ?? 
 export function RecoveryCode({ code }: { code: string }) {
   const [isCopied, setCopied] = useState(false);
   const formatted = formatCode(code);
+
+  const copy = async () => {
+    await copySecret(formatted);
+    setCopied(true);
+    announce('Copied');
+  };
   return (
     <View className="gap-1">
       <Text
@@ -23,10 +29,7 @@ export function RecoveryCode({ code }: { code: string }) {
       >
         {formatted}
       </Text>
-      <LinkButton
-        label={isCopied ? 'Copied' : 'Copy code'}
-        onPress={() => void copySecret(formatted).then(() => setCopied(true))}
-      />
+      <LinkButton label={isCopied ? 'Copied' : 'Copy code'} onPress={() => void copy()} />
     </View>
   );
 }
@@ -48,7 +51,7 @@ export function RecoveryCodeForm({
         testID="recovery-code-input"
         accessibilityLabel="Recovery code"
         placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-        placeholderTextColor="#6B7280"
+        placeholderClassName="text-muted dark:text-muted-dark"
         value={code}
         onChangeText={setCode}
         autoCapitalize="characters"

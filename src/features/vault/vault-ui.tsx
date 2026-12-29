@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { LiveText } from '@/components/ui';
+
 import { useVault } from './vault-store';
 
 export function LinkButton({
@@ -24,7 +26,7 @@ export function LinkButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-12 justify-center active:opacity-60 ${disabled ? 'opacity-40' : ''}`}
+      className={`min-h-12 min-w-12 justify-center active:opacity-60 ${disabled ? 'opacity-40' : ''}`}
     >
       <Text className={`text-base font-semibold ${color}`}>{label}</Text>
     </Pressable>
@@ -41,14 +43,9 @@ export function Bar({ children }: { children: ReactNode }) {
 /** A failure, read out loud by screen readers when it appears. */
 export function ErrorText({ children }: { children: string }) {
   return (
-    <Text
-      testID="vault-error"
-      accessibilityLiveRegion="polite"
-      accessibilityRole="alert"
-      className="text-base text-red-700 dark:text-red-300"
-    >
+    <LiveText testID="vault-error" isError>
       {children}
-    </Text>
+    </LiveText>
   );
 }
 

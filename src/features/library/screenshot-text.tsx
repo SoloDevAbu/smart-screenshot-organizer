@@ -2,7 +2,7 @@ import { setStringAsync } from 'expo-clipboard';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
-import { Body, Button, Card } from '@/components/ui';
+import { announce, Body, Button, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
 
 const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
@@ -20,6 +20,7 @@ export function ScreenshotText({ row }: { row: ScreenshotRow }) {
   const copy = async () => {
     await setStringAsync(row.text);
     setCopied(row.text);
+    announce('Copied');
   };
   return (
     <Card title="Text">
