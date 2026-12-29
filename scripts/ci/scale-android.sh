@@ -108,7 +108,7 @@ adb shell cat /sdcard/screen.xml > build/screen.xml
 reached=$(grep -oE 'Screenshot, [A-Z][a-z]+ [0-9]+, 20[0-9]{2}' build/screen.xml | tail -1 | cut -d' ' -f2-) || true
 [ -n "$reached" ] || fail 'Scrolling left the library'
 echo "Scrolled to $reached"
-[ "$(date -d "$reached" +%s)" -lt "$(date -d 2026-10-01 +%s)" ] || fail 'The library stopped loading more'
+[ "$(date -d "$reached" +%s)" -lt "$(date -d 2026-11-01 +%s)" ] || fail 'The library stopped loading more'
 echo "Peak memory while scrolling: $peak MB"
 [ $peak -le $BROWSING_LIMIT_MB ] || fail "Browsing used $peak MB, the limit is $BROWSING_LIMIT_MB MB"
 

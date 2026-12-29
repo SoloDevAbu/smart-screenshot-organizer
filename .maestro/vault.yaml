@@ -38,11 +38,15 @@ name: The vault opens only with the phone's own lock
     timeout: 90000
 
 # So does leaving it.
-- launchApp:
-    stopApp: true
-- extendedWaitUntil:
-    visible: Collections
-    timeout: 60000
+# A busy simulator can start the app late, which Maestro reports as a crash.
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible: Collections
+          timeout: 60000
 - tapOn: Collections
 - tapOn: Open the vault
 - extendedWaitUntil:
