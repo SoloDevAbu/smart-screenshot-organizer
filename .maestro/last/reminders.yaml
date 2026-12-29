@@ -51,7 +51,15 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 
 # Not waiting inside the list of notifications, which does not always update on its own.
 - evalScript: ${var end = Date.now() + 100000; while (Date.now() < end) {}}
-- swipe: { start: '30%,0%', end: '30%,80%' }
+# The swipe misses when the notification pops up at that moment. Home closes the list again.
+- repeat:
+    times: 5
+    while:
+      notVisible: Pay the bill
+    commands:
+      - pressKey: Home
+      - swipe: { start: '30%,0%', end: '30%,80%' }
+      - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: reminder-notification
 - tapOn: Pay the bill
 - extendedWaitUntil:
