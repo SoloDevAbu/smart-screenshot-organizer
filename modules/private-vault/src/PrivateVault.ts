@@ -85,7 +85,10 @@ export const listVault = () => native.list();
 /** Encrypts a copy and checks it. The original may be deleted once this resolves. */
 export const addToVault = (uri: string, name: string, takenAt: number) =>
   native.add(uri, name, takenAt);
-/** Takes back what was just added, for when the original was not deleted after all. */
+/**
+ * Takes back what was just added, for when the original was not deleted after all. Android keeps the
+ * copy if the original cannot be read any more.
+ */
 export const undoAdd = (ids: string[]) => native.undoAdd(ids);
 export const removeFromVault = (ids: string[]) => native.remove(ids);
 /**

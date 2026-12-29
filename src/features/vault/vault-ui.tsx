@@ -38,10 +38,8 @@ export function Bar({ children }: { children: ReactNode }) {
   );
 }
 
-/** The last failure, read out loud by screen readers when it appears. */
-export function VaultErrorText() {
-  const error = useVault((state) => state.error);
-  if (error === null) return null;
+/** A failure, read out loud by screen readers when it appears. */
+export function ErrorText({ children }: { children: string }) {
   return (
     <Text
       testID="vault-error"
@@ -49,7 +47,13 @@ export function VaultErrorText() {
       accessibilityRole="alert"
       className="text-base text-red-700 dark:text-red-300"
     >
-      {error}
+      {children}
     </Text>
   );
+}
+
+/** The last failure of the vault's own screens. */
+export function VaultErrorText() {
+  const error = useVault((state) => state.error);
+  return error === null ? null : <ErrorText>{error}</ErrorText>;
 }

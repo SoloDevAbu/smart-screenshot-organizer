@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { NativeImage } from '@engine';
 import { Body, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
 import { ScreenshotDetails } from '@/features/organize/screenshot-details';
+import { MoveToVaultCard } from '@/features/vault/move-to-vault-card';
 import { formatBytes, formatDateTime, formatDay } from '@/lib/format';
 
 import { ScreenshotText } from './screenshot-text';
@@ -60,6 +61,8 @@ export function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const row = useScreenshot(Number(id));
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const navigation = useNavigation();
   return (
     <View className="flex-1 bg-surface dark:bg-surface-dark">
       <Stack.Screen options={{ title: row ? formatDay(row.taken_at) : '' }} />
@@ -82,6 +85,12 @@ export function DetailScreen() {
           {/* Other features add their action buttons and cards here. */}
           <ScreenshotText row={row} />
           <Details row={row} />
+          <MoveToVaultCard
+            row={row}
+            onMoved={() => {
+              if (navigation.isFocused()) router.back();
+            }}
+          />
         </ScrollView>
       ) : null}
     </View>

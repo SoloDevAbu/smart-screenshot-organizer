@@ -24,6 +24,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.DigestInputStream
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,8 +42,8 @@ class PrivateVaultModule : Module() {
   private lateinit var openDocument: AppContextActivityResultLauncher<String, Uri?>
   private lateinit var openFolder: AppContextActivityResultLauncher<String, Uri?>
 
-  /** Copies whose originals may still be there, so taking them back loses nothing. */
-  private val undoable = java.util.Collections.synchronizedSet(HashSet<String>())
+  /** Copies whose originals may still be there, and the addresses of those. */
+  private val undoable = ConcurrentHashMap<String, Uri>()
   /** From the moment the person last confirmed. */
   @Volatile private var ticket = 0
 
@@ -106,11 +107,19 @@ class PrivateVaultModule : Module() {
     AsyncFunction("list") Coroutine { -> io { VaultSession.withKey(::list) } }
 
     AsyncFunction("add") Coroutine { uri: String, name: String, takenAt: Double ->
-      io { VaultSession.withKey { add(it, Uri.parse(uri), name, takenAt.toLong()) } }.also(undoable::add)
+      val original = Uri.parse(uri)
+      io { VaultSession.withKey { add(it, original, name, takenAt.toLong()) } }.also { undoable[it] = original }
     }
 
     AsyncFunction("undoAdd") Coroutine { ids: List<String> ->
-      io { ids.filter(undoable::remove).forEach(store::remove) }
+      io {
+        for (id in ids) {
+          val original = undoable.remove(id) ?: continue
+          // Up to Android 10, a deleted file can still be in the photo library's list. The copy is
+          // then the only one left.
+          if (runCatching { input(original).use { it.read() } }.getOrDefault(-1) >= 0) store.remove(id)
+        }
+      }
     }
 
     AsyncFunction("remove") Coroutine { ids: List<String> ->
