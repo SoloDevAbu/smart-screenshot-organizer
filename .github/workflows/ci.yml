@@ -45,7 +45,7 @@ jobs:
       - id: ios_key
         env:
           APP: ${{ steps.fingerprint.outputs.ios }}
-          TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/e2e-ios.sh', 'scripts/ci/check-vault-data.mjs') }}
+          TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/e2e-ios.sh', 'scripts/ci/show-face.c', 'scripts/ci/check-vault-data.mjs') }}
         run: echo "key=ios-passed-$APP-$TESTS" >> "$GITHUB_OUTPUT"
       # Pull requests skip slow native jobs when the same native code has already passed them.
       - id: kotlin_passed
