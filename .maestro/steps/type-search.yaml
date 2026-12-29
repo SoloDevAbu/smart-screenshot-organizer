@@ -1,0 +1,13 @@
+appId: com.solodevabu.screenshotorganizer
+name: Type words into the search field
+---
+- inputText: ${WORDS}
+# On a busy Mac, Maestro's typing once stopped after the first letter. The picture shows it if it
+# happens again, so that a fault of the app's own field would not stay hidden.
+- runFlow:
+    when:
+      notVisible: { id: search-field, text: '${WORDS}' }
+    commands:
+      - takeScreenshot: search-letters-lost
+      - eraseText
+      - inputText: ${WORDS}

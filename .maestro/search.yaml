@@ -11,7 +11,9 @@ name: Search understands words and filters
     visible: Find any screenshot
     timeout: 20000
 - tapOn: { id: search-field }
-- inputText: payments last month
+- runFlow:
+    file: steps/type-search.yaml
+    env: { WORDS: payments last month }
 - extendedWaitUntil:
     visible: 0 results · also matching last month, Payments
     timeout: 20000
