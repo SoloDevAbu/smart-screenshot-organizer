@@ -92,7 +92,7 @@ export function ReminderForm() {
         placeholder="Note (optional)"
         maxLength={MAX_NOTE}
         returnKeyType="done"
-        className="min-h-12 rounded-xl bg-card px-4 text-base text-ink placeholder:text-muted dark:bg-card-dark dark:text-ink-dark dark:placeholder:text-muted-dark"
+        className="min-h-12 rounded-xl bg-card px-4 text-[16px] text-ink placeholder:text-muted dark:bg-card-dark dark:text-ink-dark dark:placeholder:text-muted-dark"
       />
       {error === null ? null : <LiveText isError>{error}</LiveText>}
       <Button

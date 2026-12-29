@@ -15,7 +15,24 @@ name: Pictures of the screens with the largest text
 - tapOn: Search
 - assertVisible: { id: search-field }
 - takeScreenshot: large-text-search
+- tapOn: { id: search-field }
+- runFlow: { file: ../steps/type-search.yaml, env: { WORDS: trip } }
+- extendedWaitUntil:
+    visible: { id: search-summary }
+    timeout: 20000
+- takeScreenshot: large-text-typed
+- pressKey: Enter
 - tapOn: Collections
+- tapOn: { id: new-collection }
+- extendedWaitUntil:
+    visible: { id: group-name }
+    timeout: 20000
+- inputText: Trips
+- takeScreenshot: large-text-name
+- pressKey: Enter
+- scrollUntilVisible:
+    element: { id: collection }
+- takeScreenshot: large-text-collection
 - scrollUntilVisible:
     element: Open the vault
 - takeScreenshot: large-text-collections
@@ -31,3 +48,27 @@ name: Pictures of the screens with the largest text
     element: 'Category: .*'
     timeout: 60000
 - takeScreenshot: large-text-detail
+- scrollUntilVisible:
+    element: { id: add-reminder }
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: add-reminder }
+- assertVisible: { id: reminder-time }
+- takeScreenshot: large-text-reminder
+- scrollUntilVisible:
+    element: { id: save-reminder }
+    centerElement: true
+    timeout: 60000
+- takeScreenshot: large-text-reminder-end
+- tapOn: { id: save-reminder }
+- tapOn: { text: Allow, optional: true }
+- extendedWaitUntil:
+    visible: { id: reminder-upcoming }
+    timeout: 20000
+- takeScreenshot: large-text-reminder-card
+- openLink: screenshotorganizer://reminders
+- tapOn: { text: Open, optional: true }
+- extendedWaitUntil:
+    visible: 'Open screenshot: .*'
+    timeout: 20000
+- takeScreenshot: large-text-reminders

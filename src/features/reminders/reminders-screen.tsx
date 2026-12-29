@@ -13,7 +13,7 @@ import { useReminders, type Reminder } from './reminders';
 function Item({ item }: { item: Reminder }) {
   const router = useRouter();
   return (
-    <View className="flex-row gap-4 rounded-2xl bg-card p-4 dark:bg-card-dark">
+    <View className="flex-row flex-wrap gap-4 rounded-2xl bg-card p-4 dark:bg-card-dark">
       {item.is_available ? (
         <Pressable
           accessibilityRole="imagebutton"
@@ -30,7 +30,8 @@ function Item({ item }: { item: Reminder }) {
           <Text className="text-center text-xs text-muted dark:text-muted-dark">Not available</Text>
         </View>
       )}
-      <View className="flex-1">
+      {/* Moves below the picture when large text leaves too little room beside it. */}
+      <View className="shrink grow basis-40">
         <ReminderRow item={item} />
       </View>
     </View>

@@ -20,3 +20,20 @@ install_maestro
 wait $!
 # GitHub's Macs can need minutes for the first start of the test driver.
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
+run_flows() {
+  limit 1620 maestro --device "$device" test --no-ansi --test-output-dir "$RESULTS/maestro" \
+    --debug-output "$RESULTS/maestro" "$1" 2>&1 | tee "$RESULTS/flows.txt"
+}
+# Without its driver Maestro has not run any flow yet, so this is not a second try for a test.
+run_with_driver() {
+  run_flows "$1" && return
+  grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" || return 1
+  step "The test driver did not start. Its last words, then a fresh simulator"
+  find "$RESULTS/maestro" -name 'xctest_runner*.log' -exec tail -30 {} + | cut -c1-300 || true
+  # Maestro leaves its first driver behind, which would stand in the way of the second.
+  pkill xcodebuild || true
+  start_simulator || return 1
+  # Restarting also stopped the program that shows faces, where a test uses it.
+  if declare -F show_faces > /dev/null; then show_faces || return 1; fi
+  run_flows "$1"
+}
