@@ -15,11 +15,12 @@ peak=0
 
 fail() { echo "::error::$1"; exit 1; }
 
-# The database is copied first: the emulator has no reliable sqlite3 of its own.
+# The database is copied first: the emulator has no reliable sqlite3 of its own. The one in the
+# Android tools cannot search text, so the path is written out.
 query() {
   rm -rf build/scale-db && mkdir -p build/scale-db
   adb pull "$files/." build/scale-db > /dev/null 2>&1 || true
-  sqlite3 build/scale-db/organizer.db "$1" 2> /dev/null || true
+  /usr/bin/sqlite3 build/scale-db/organizer.db "$1" 2> /dev/null || true
 }
 # Tries again when the app wrote to the database during the copy.
 count_done() {
@@ -123,7 +124,7 @@ echo "Read only once: $kept of the $before from before the stop"
 [ "$kept" -ge $((before - BATCH)) ] || fail "$((before - kept)) finished screenshots were read again"
 
 # Most test images have no text. This gives all of them the text of real screenshots.
-sqlite3 build/scale-db/organizer.db "
+/usr/bin/sqlite3 build/scale-db/organizer.db "
   CREATE TEMP TABLE sample AS SELECT group_concat(text, ' ') AS text FROM
     (SELECT DISTINCT text FROM screenshots WHERE text <> '' LIMIT 3);
   CREATE TEMP TABLE found AS SELECT DISTINCT kind, value, label FROM entities LIMIT 4;
