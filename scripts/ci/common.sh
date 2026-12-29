@@ -7,6 +7,9 @@ RESULTS=build/results
 # The newest test screenshot, which .maestro/last/move-to-vault.yaml moves.
 MOVED_IMAGE=.maestro/media/Screenshot_20261224-181000.png
 mkdir -p "$RESULTS"
+# GitHub's Macs otherwise index every new file for Spotlight, also the simulator's thousands. That took
+# one of their three processors for 20 minutes, and made the simulator too slow to test anything.
+if [ "$(uname)" = Darwin ] && [ -n "${CI:-}" ]; then sudo mdutil -a -i off > /dev/null 2>&1 || true; fi
 
 android_tool() { ls -d "$ANDROID_HOME"/build-tools/*/"$1" | sort -V | tail -1; }
 

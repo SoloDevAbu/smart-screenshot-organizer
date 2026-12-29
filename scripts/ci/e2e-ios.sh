@@ -19,8 +19,8 @@ wait_for_photos() {
   xcrun simctl privacy "$device" grant photos "$APP_ID"
   limit 90 xcrun simctl launch "$device" "$APP_ID"
   while [ "$finished" -lt "$goal" ]; do
-    if [ $((SECONDS - start)) -gt 900 ]; then
-      echo "::error::Photos handed over only $finished of $goal images in 15 minutes"
+    if [ $((SECONDS - start)) -gt 600 ]; then
+      echo "::error::Photos handed over only $finished of $goal images in 10 minutes"
       return 1
     fi
     sleep 2
@@ -48,7 +48,7 @@ wait_for_photos() {
 # What the system's own photo service did meanwhile.
 photos_log() {
   step "What the Mac and Photos were doing"
-  ps -Aro %cpu,time,comm | head -15 | cut -c1-200
+  ps -Aro %cpu,time,comm | sed -n 1,15p | sed 's| /.*RuntimeRoot| |' ; ps -Aro time,comm | sort -r | sed -n 1,15p
   xcrun simctl io "$device" screenshot "$RESULTS/photos.png" || true
   log_images
   xcrun simctl spawn "$device" log show --last 20m --style compact --predicate \
