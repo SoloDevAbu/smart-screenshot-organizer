@@ -280,11 +280,45 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: scripts/ci/check-size.sh
 
+  # Runs every night, because it takes too long for every change. The app comes from the cache that
+  # the Android job fills.
+  scale:
+    name: Android with 10,000 screenshots
+    needs: android
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: |
+          native=$(node scripts/ci/fingerprint.js android)
+          images=$(scripts/ci/bundle-android.sh)
+          echo "hash=$native-$images" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/android
+          key: android-app-${{ steps.fingerprint.outputs.hash }}
+          fail-on-cache-miss: true
+      - run: scripts/ci/repack.sh android
+      - run: scripts/ci/scale-android.sh build/app.apk
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scale-results
+          path: build/results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The only check that branch protection has to require.
   passed:
     name: All checks passed
     if: always()
-    needs: [checks, security, codeql, codeql-kotlin, android, ios, size]
+    needs: [checks, security, codeql, codeql-kotlin, android, ios, size, scale]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -298,6 +332,7 @@ jobs:
             --arg kotlin "$KOTLIN_CHANGED" '
             to_entries | map(select(
               .value.result != "success" and
+              ((.key == "scale" and .value.result == "skipped") | not) and
               ((.value.result == "skipped" and $pr and
                 (.key == "size" or (.key == "ios" and $ios == "false") or
                   (.key == "codeql-kotlin" and $kotlin == "false"))) | not)
