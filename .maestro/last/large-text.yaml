@@ -86,11 +86,14 @@ name: Pictures of the screens with the largest text
 - extendedWaitUntil:
     notVisible: { id: save-reminder }
     timeout: 20000
-# The new reminder is above the button that was tapped.
-- scrollUntilVisible:
-    element: { id: reminder-upcoming }
-    direction: UP
-    timeout: 60000
+# The new reminder is above the button that was tapped. Slow drags do not run past it.
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: reminder-upcoming }
+    commands:
+      - swipe: { start: '50%,40%', end: '50%,65%', duration: 1500 }
+- assertVisible: { id: reminder-upcoming }
 - takeScreenshot: large-text-reminder-card
 - openLink: screenshotorganizer://reminders
 - tapOn: { text: Open, optional: true }
