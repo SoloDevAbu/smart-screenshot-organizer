@@ -58,27 +58,50 @@ enum PhotoLibrary {
     return PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
   }
 
-  /// The image file as it looks in the Photos app. Blocks, and never downloads from iCloud.
+  /// The photo library sometimes never answers a request, and then nothing else could be read.
+  struct NoAnswer: LocalizedError {
+    var errorDescription: String? { "The photo library did not answer" }
+  }
+
+  /// Far longer than reading a file from the phone's own storage takes.
+  private static let patience = 30.0
+
+  private final class Answer {
+    var data: Data?
+    var isInCloud = false
+    var problem: Error?
+  }
+
+  /// The image file as it looks in the Photos app. Blocks, and never downloads from iCloud. Photos
+  /// answers on the main thread, so never call this there.
   static func data(uri: String) throws -> Data {
+    dispatchPrecondition(condition: .notOnQueue(.main))
     guard canRead else { throw NoAccess() }
     guard let asset = asset(uri: uri) else { throw ImageError.unsupportedAddress }
     let options = PHImageRequestOptions()
-    options.isSynchronous = true
+    // A synchronous request cannot be given up.
+    options.isSynchronous = false
     options.isNetworkAccessAllowed = false
+    options.deliveryMode = .highQualityFormat
     options.version = .current
-    var result: Data?
-    var isInCloud = false
-    var problem: Error?
-    PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) {
-      data, _, _, info in
-      result = data
-      isInCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
-      problem = info?[PHImageErrorKey] as? Error
+    let answer = Answer()
+    let isAnswered = DispatchSemaphore(value: 0)
+    let request = PHImageManager.default().requestImageDataAndOrientation(
+      for: asset, options: options
+    ) { data, _, _, info in
+      answer.data = data
+      answer.isInCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
+      answer.problem = info?[PHImageErrorKey] as? Error
+      isAnswered.signal()
     }
-    if let result { return result }
-    if isInCloud { throw ImageError.onlyInCloud }
+    guard isAnswered.wait(timeout: .now() + patience) == .success else {
+      PHImageManager.default().cancelImageRequest(request)
+      throw NoAnswer()
+    }
+    if let data = answer.data { return data }
+    if answer.isInCloud { throw ImageError.onlyInCloud }
     // The library had a problem, which says nothing about the image. The queue tries again.
-    throw problem ?? ImageError.unreadable
+    throw answer.problem ?? ImageError.unreadable
   }
 
   private static func milliseconds(_ date: Date?) -> Int {

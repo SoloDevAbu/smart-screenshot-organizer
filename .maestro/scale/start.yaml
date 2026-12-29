@@ -1,0 +1,8 @@
+appId: com.solodevabu.screenshotorganizer
+name: A large library opens
+---
+- runFlow: ../steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 300000
+- takeScreenshot: scale-start

@@ -1,0 +1,14 @@
+appId: com.solodevabu.screenshotorganizer
+name: A large library scrolls
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 120000
+- repeat:
+    times: 40
+    commands:
+      - swipe: { direction: UP, duration: 150 }
+- assertVisible: { id: screenshot-tile }
+- takeScreenshot: scale-scrolled
