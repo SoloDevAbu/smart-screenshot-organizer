@@ -1,11 +1,11 @@
 import { Alert } from 'react-native';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Page } from '@/components/ui';
 import type { RestoreResult } from '@vault';
 
 import { RecoveryCodeForm } from './recovery-code';
 import { useVault } from './vault-store';
-import { LinkButton } from './vault-ui';
 
 export function describeRestore({ added, skipped, damaged }: RestoreResult): string {
   const parts = [`${added} restored.`];

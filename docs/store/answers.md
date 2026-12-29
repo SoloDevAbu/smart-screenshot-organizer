@@ -153,7 +153,7 @@ Play Console.
       punctual. Google Play has its own rules for exact alarms: check in the Play Console whether it asks
       for a declaration. - `NSCalendarsUsageDescription` on iPhone, used only on iOS 16 to show the system's form for a new
       event. - Notifications are made on the phone. There is no push service, so the privacy answers stay the same.
-- [ ] Update the privacy policy for reminders, the calendar and images shared from other apps.
+- [ ] Update the privacy policy for reminders and the calendar.
 - [ ] Go through the lines marked ◇ in [listing.md](listing.md).
 - [ ] Take the store screenshots again.
 - [ ] Settings links to the privacy policy.

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeImage } from '@engine';
 import { Body, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
+import { FilingCard } from '@/features/collections/filing-card';
 import { ScreenshotDetails } from '@/features/organize/screenshot-details';
 import { RemindersCard } from '@/features/reminders/reminders-card';
 import { MoveToVaultCard } from '@/features/vault/move-to-vault-card';
@@ -83,6 +84,7 @@ export function DetailScreen() {
           {row.status === ScreenshotStatus.Indexed ? (
             <ScreenshotDetails key={row.modified_at} id={row.id} />
           ) : null}
+          <FilingCard row={row} />
           {/* Other features add their action buttons and cards here. */}
           <RemindersCard screenshotId={row.id} />
           <ScreenshotText row={row} />

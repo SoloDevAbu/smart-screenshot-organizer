@@ -14,15 +14,15 @@ npm run android   # or: npm run ios
 npm run verify    # types, lint, formatting and tests
 ```
 
-| Folder                      | What is in it                                                        |
-| --------------------------- | -------------------------------------------------------------------- |
-| `src/app`                   | Screens (Expo Router)                                                |
-| `src/features`              | One folder per feature                                               |
-| `src/db`                    | SQLite schema, upgrades and queries                                  |
-| `modules/screenshot-engine` | Kotlin and Swift: text recognition, image hashing, background worker |
-| `modules/private-vault`     | Kotlin and Swift: encrypted storage for private screenshots          |
-| `modules/phone-actions`     | Kotlin and Swift: reminders and the form for calendar events         |
-| `scripts/ci`                | What CI runs. Each script also works locally                         |
+| Folder                      | What is in it                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/app`                   | Screens (Expo Router)                                                                    |
+| `src/features`              | One folder per feature                                                                   |
+| `src/db`                    | SQLite schema, upgrades and queries                                                      |
+| `modules/screenshot-engine` | Kotlin and Swift: text recognition, image hashing, background worker, sharing in and out |
+| `modules/private-vault`     | Kotlin and Swift: encrypted storage for private screenshots                              |
+| `modules/phone-actions`     | Kotlin and Swift: reminders and the form for calendar events                             |
+| `scripts/ci`                | What CI runs. Each script also works locally                                             |
 
 The `android` and `ios` folders are generated from `app.json` and are not committed.
 
@@ -30,6 +30,8 @@ The `android` and `ios` folders are generated from `app.json` and are not commit
 
 - Nothing may use the network. Lint and a permission check in CI enforce this.
 - Database changes are new entries in `src/db/migrations.ts`. Merged entries never change.
+- `modules/screenshot-engine/share-extension` is a program of its own on the iPhone. `plugins/with-share-extension.js`
+  adds it to the Xcode project. It meets the app only in the folder of their app group.
 - The vault's file format exists in Kotlin and in Swift. Change both together: their tests open the same
   sample backup.
 - A new Android permission needs an entry, with its reason, in `scripts/ci/check-permissions.sh`.

@@ -14,10 +14,16 @@ import { getScreenshot } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 import { getScreenshotFacts } from '@/features/organize/organize';
 import { EMPTY_REQUEST, search } from '@/features/search/search';
+import { getPhotoAccess } from '@/features/library/access';
 import { openTestDatabase } from '@/test/node-database';
 
 import { catchUp, indexNewScreenshots, startIndexing } from './catch-up';
 import { useIndexProgress } from './progress';
+
+jest.mock('@/features/library/access', () => ({
+  canSeePhotos: (access: string) => access !== 'off',
+  getPhotoAccess: jest.fn(),
+}));
 
 const read = (id: number, text: string): IndexResult => ({
   id,
@@ -39,6 +45,7 @@ let readImage: (item: QueueItem) => IndexResult;
 beforeEach(async () => {
   ({ db, close } = await openTestDatabase());
   await migrate(db);
+  jest.mocked(getPhotoAccess).mockResolvedValue('all');
   queue = [];
   results = [];
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -117,6 +124,21 @@ it('puts new screenshots before older ones that still wait', async () => {
   queue = [{ id: 1, stamp: '0@', uri: 'shot1' }];
   await indexNewScreenshots(db);
   expect(jest.mocked(setQueue).mock.calls[0]?.[0].map((item) => item.id)).toEqual([3, 2, 1]);
+});
+
+it('leaves photos in line while there is no access to them', async () => {
+  await add(2);
+  await db.write((tx) => tx.runAsync("UPDATE screenshots SET asset_id = 'a' WHERE id = 1", []));
+  queue = [{ id: 1, stamp: '0@a', uri: 'shot1' }];
+  jest.mocked(getPhotoAccess).mockResolvedValue('off');
+  await catchUp(db);
+  expect(await getScreenshot(db, 1)).toMatchObject({ status: 0 });
+  expect(await found('text')).toEqual([2]);
+  expect(useIndexProgress.getState().remaining).toBe(0);
+
+  jest.mocked(getPhotoAccess).mockResolvedValue('all');
+  await catchUp(db);
+  expect(jest.mocked(setQueue).mock.lastCall?.[0]).toMatchObject([{ id: 1 }]);
 });
 
 it('stops after an image that cannot be read', async () => {

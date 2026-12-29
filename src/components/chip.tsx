@@ -7,6 +7,7 @@ export function Chip({
   onPress,
   isOnCard = false,
   accessibilityLabel,
+  testID,
 }: {
   label: string;
   selected: boolean;
@@ -15,10 +16,12 @@ export function Chip({
   isOnCard?: boolean;
   /** For screen readers, when the label alone does not say enough. */
   accessibilityLabel?: string;
+  testID?: string;
 }) {
   const unselected = isOnCard ? 'bg-surface dark:bg-surface-dark' : 'bg-card dark:bg-card-dark';
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
