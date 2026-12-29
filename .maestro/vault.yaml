@@ -15,7 +15,7 @@ name: The vault opens only with the phone's own lock
 - runFlow: steps/authenticate.yaml
 - extendedWaitUntil:
     visible: Your recovery code
-    timeout: 30000
+    timeout: 90000
 - assertVisible: { id: recovery-code }
 - tapOn: I saved the code
 - assertVisible: The vault is empty
@@ -35,7 +35,7 @@ name: The vault opens only with the phone's own lock
 - runFlow: steps/authenticate.yaml
 - extendedWaitUntil:
     visible: Vault options|The vault is empty
-    timeout: 30000
+    timeout: 90000
 
 # So does leaving it.
 - launchApp:

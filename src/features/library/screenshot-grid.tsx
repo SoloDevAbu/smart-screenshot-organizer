@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PAGE_END } from '@/components/ui';
 import type { ScreenshotListItem } from '@/db/screenshots';
 import { formatMonth } from '@/lib/format';
 
@@ -102,7 +103,7 @@ export function ScreenshotGrid({
       maintainVisibleContentPosition={{ disabled: question !== undefined }}
       contentContainerStyle={{
         paddingTop: startsAtTop ? insets.top + 16 : 0,
-        paddingBottom: insets.bottom + 32,
+        paddingBottom: insets.bottom + PAGE_END,
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}

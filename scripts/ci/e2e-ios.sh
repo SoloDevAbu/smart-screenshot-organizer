@@ -12,7 +12,8 @@ twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
 start_simulator() {
   limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
   xcrun simctl boot "$device"
-  limit 720 xcrun simctl bootstatus "$device" -b
+  # It prints its progress several times a second.
+  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
 }
 
 device=$(xcrun simctl list devices available --json |
@@ -31,9 +32,13 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 # The vault needs Face ID: switch it on, and show the simulator a matching face every 2 seconds.
 xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+# Each try has a limit, because a busy Mac once left Face ID waiting for 75 seconds.
 while sleep 2; do
-  xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit_Sim.pearl.match || true
-done > /dev/null 2>&1 &
+  started=$SECONDS
+  limit 10 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit_Sim.pearl.match \
+    > /dev/null 2>&1 || true
+  [ $((SECONDS - started)) -lt 5 ] || step "Showing a face took $((SECONDS - started)) s"
+done > "$RESULTS/slow-faces.txt" 2>&1 &
 face_pid=$!
 trap 'kill $face_pid 2> /dev/null || true' EXIT
 step "Running the flows"
@@ -45,19 +50,24 @@ run_flows() {
 run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
   step "The test driver did not start. Trying again" && run_flows; } || {
   step "Failed"
+  cat "$RESULTS/slow-faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
-  xcrun simctl spawn "$device" log show --last 5m --predicate 'process == "ScreenshotOrganizer"' > "$RESULTS/log.txt" || true
-  tail -60 "$RESULTS/log.txt"
+  xcrun simctl spawn "$device" log show --last 5m --predicate \
+    'process == "ScreenshotOrganizer" AND subsystem != "com.apple.dt.xctest"' > "$RESULTS/log.txt" || true
+  tail -150 "$RESULTS/log.txt" | cut -c1-300
   # Maestro also reports a slow start as a crash. A real one leaves a report.
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
-  # Shows whether a tap reached the app and whether iOS was asked for access to photos.
-  step "Taps and photo permission"
-  find "$RESULTS/maestro" -name maestro.log -exec grep -iE 'tap(ping| on)' {} + | tail -60 | cut -c1-300 || true
-  xcrun simctl spawn "$device" log show --last 10m --predicate \
-    'process == "tccd" AND eventMessage CONTAINS "kTCCServicePhotos"' | tail -60 | cut -c1-300 || true
+  # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
+  # itself reported.
+  step "Taps, photo permission and the app's own errors"
+  find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping' {} + | cut -c1-200 || true
+  xcrun simctl spawn "$device" log show --last 20m --predicate \
+    'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
+  xcrun simctl spawn "$device" log show --last 20m --predicate \
+    'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
 log_images

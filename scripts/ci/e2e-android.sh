@@ -13,7 +13,16 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger --name-match=kvm
 
 mkdir -p "$ANDROID_AVD_HOME"
-echo y | "$sdk/sdkmanager" --install "$image" emulator platform-tools > /dev/null &
+# Downloads from Google are sometimes cut off.
+install_emulator() {
+  local attempt
+  for attempt in 1 2 3; do
+    echo y | "$sdk/sdkmanager" --install "$image" emulator platform-tools > /dev/null && return
+    sleep $((attempt * 5))
+  done
+  return 1
+}
+install_emulator &
 install_maestro
 wait $!
 echo no | "$sdk/avdmanager" create avd --force --name ci --package "$image" --device pixel_6 > /dev/null
