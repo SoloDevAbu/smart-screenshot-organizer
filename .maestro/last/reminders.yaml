@@ -49,30 +49,34 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - pressKey: Home
 - killApp
 
-# Not waiting inside the list of notifications, which does not always update on its own.
-- evalScript: ${while (Date.now() < output.due + 3000) {}}
-# The swipe misses when the notification pops up at that moment. Home closes the list again.
-- repeat:
-    times: 5
-    while:
-      notVisible: Pay the bill
+- runFlow:
+    when: { platform: iOS }
     commands:
-      - pressKey: Home
-      - swipe: { start: '30%,0%', end: '30%,80%' }
-      - waitForAnimationToEnd: { timeout: 3000 }
-- takeScreenshot: reminder-notification
-# When another app also has one, the iPhone stacks them, and the first tap only spreads them out.
-- repeat:
-    times: 3
-    while:
-      notVisible: { id: screenshot-preview }
-    commands:
-      - tapOn: { text: Pay the bill, optional: true }
+      # The banner, which stays for a few seconds. A tap in the list of notifications does not start
+      # the app on a simulator.
       - extendedWaitUntil:
-          visible: { id: screenshot-preview }
-          timeout: 20000
-          optional: true
-- assertVisible: { id: screenshot-preview }
+          visible: Pay the bill
+          timeout: 150000
+      - tapOn: Pay the bill
+- runFlow:
+    when: { platform: Android }
+    commands:
+      # Not waiting inside the list of notifications, which does not always update on its own.
+      - evalScript: ${while (Date.now() < output.due + 3000) {}}
+      # The swipe misses when the notification pops up at that moment. Home closes the list again.
+      - repeat:
+          times: 5
+          while:
+            notVisible: Pay the bill
+          commands:
+            - pressKey: Home
+            - swipe: { start: '30%,0%', end: '30%,80%' }
+            - waitForAnimationToEnd: { timeout: 3000 }
+      - takeScreenshot: reminder-notification
+      - tapOn: Pay the bill
+- extendedWaitUntil:
+    visible: { id: screenshot-preview }
+    timeout: 60000
 - runFlow: ../steps/wait-for-text.yaml
 # Slow drags, because a scroll with more speed can run past the reminder.
 - repeat:

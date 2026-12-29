@@ -43,24 +43,28 @@ report_failure() {
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
   step "The program that receives images from other apps"
-  xcrun simctl spawn "$device" log show --last 30m --style compact --predicate \
+  xcrun simctl spawn "$device" log show --last 40m --style compact --predicate \
     'process == "ShareExtension" OR (eventMessage CONTAINS "ShareExtension" AND process IN {"SpringBoard", "runningboardd", "pkd", "ReportCrash"})' \
     > "$RESULTS/share-extension.txt" || true
   head -80 "$RESULTS/share-extension.txt" | cut -c1-300
   head -c 6000 ~/Library/Logs/DiagnosticReports/ShareExtension* 2> /dev/null || true
+  step "What iOS did with reminders"
+  xcrun simctl spawn "$device" log show --last 10m --style compact --predicate \
+    'process == "SpringBoard" AND eventMessage CONTAINS "com.solodevabu.screenshotorganizer"' |
+    grep -iE 'notif|launch|open|bootstrap' | tail -80 | cut -c1-300 || true
   # Shows whether a tap reached the app, whether iOS asked for access to photos, and what the app
   # itself reported.
   step "Taps, photo permission and the app's own errors"
   find "$RESULTS/maestro" -name maestro.log -exec grep -E 'Tap on|Try tapping|etting permissions' {} + | cut -c1-200 || true
-  xcrun simctl spawn "$device" log show --last 30m --predicate \
+  xcrun simctl spawn "$device" log show --last 40m --predicate \
     'process == "tccd" AND eventMessage CONTAINS "AUTHREQ_PROMPTING"' | cut -c1-300 || true
-  xcrun simctl spawn "$device" log show --last 30m --predicate \
+  xcrun simctl spawn "$device" log show --last 40m --predicate \
     'process == "ScreenshotOrganizer" AND subsystem == "com.facebook.react.log"' | cut -c1-300 || true
   exit 1
 }
 run_with_driver .maestro || report_failure
 # The form for a new event, which .maestro/quick-actions.yaml opens at its end.
-if ! xcrun simctl spawn "$device" log show --last 30m --predicate \
+if ! xcrun simctl spawn "$device" log show --last 40m --predicate \
   'process == "ScreenshotOrganizer" AND eventMessage CONTAINS "UIHostedScene-com.apple.calendar.EventKitUIRemoteUIExtension"' |
   grep 'ScreenshotOrganizer: (.*EventKitUIRemoteUIExtension' > /dev/null; then
   echo "::error::The calendar form did not open"
