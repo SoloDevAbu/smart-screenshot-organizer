@@ -17,6 +17,28 @@ function chunk(type, data) {
 }
 const END = chunk('IEND', Buffer.alloc(0));
 
+/** The test screenshots' own mark, by which iPhones recognize a screenshot, with another date. */
+const mark = (() => {
+  const start = real[0].indexOf('eXIf') - 4;
+  return real[0].subarray(start + 8, start + 8 + real[0].readUInt32BE(start));
+})();
+const dateAt = mark.indexOf(':', mark.indexOf('20')) - 4;
+function markWith(time) {
+  const data = Buffer.from(mark);
+  data.write(time.toISOString().slice(0, 19).replaceAll('-', ':').replace('T', ' '), dateAt);
+  return chunk('eXIf', data);
+}
+/** Puts the mark in front of the image data, and removes one that is already there. */
+function withMark(image, time) {
+  const old = image.indexOf('eXIf') - 4;
+  const clean =
+    old < 0
+      ? image
+      : Buffer.concat([image.subarray(0, old), image.subarray(old + 12 + image.readUInt32BE(old))]);
+  const at = clean.indexOf('IDAT') - 4;
+  return Buffer.concat([clean.subarray(0, at), markWith(time), clean.subarray(at)]);
+}
+
 /** A PNG of one grey, 720 x 1560. */
 function plain(shade) {
   const header = Buffer.from([0, 0, 0x02, 0xd0, 0, 0, 0x06, 0x18, 8, 0, 0, 0, 0]);
@@ -31,10 +53,11 @@ const shades = Array.from({ length: 256 }, (_, shade) => plain(shade));
 fs.mkdirSync(target, { recursive: true });
 for (let i = 0; i < total; i++) {
   const image = i % 40 === 0 ? real[(i / 40) % real.length] : shades[i % 256];
+  const time = new Date(Date.UTC(2026, 11, 1) - i * 3 * 3600 * 1000);
   // A comment makes every file different.
   const comment = chunk('tEXt', Buffer.from(`Comment\0image ${i}`));
   const file = path.join(target, `Screenshot_${String(i).padStart(5, '0')}.png`);
-  fs.writeFileSync(file, Buffer.concat([image.subarray(0, -END.length), comment, END]));
-  const time = new Date(Date.UTC(2026, 11, 1) - i * 3 * 3600 * 1000);
+  const content = withMark(image, time);
+  fs.writeFileSync(file, Buffer.concat([content.subarray(0, -END.length), comment, END]));
   fs.utimesSync(file, time, time);
 }

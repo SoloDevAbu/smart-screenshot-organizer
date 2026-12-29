@@ -45,6 +45,9 @@ enum QueueRunner {
       ]
     } catch let error as ImageError {
       return failure(claim.item, error.localizedDescription)
+    } catch is PhotoLibrary.NoAnswer where claim.attempt == WorkQueue.maxAttempts {
+      // Makes way for the other images. JavaScript tries this one again when the app starts next.
+      return failure(claim.item, ImageError.onlyInCloud.localizedDescription)
     }
   }
 
