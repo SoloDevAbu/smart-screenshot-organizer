@@ -41,6 +41,9 @@ beforeEach(async () => {
   await migrate(db);
   queue = [];
   results = [];
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  // Keeps retries from running on into the next test.
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] });
   readImage = (item) => read(item.id, `text of ${item.uri}`);
   jest
     .mocked(setQueue)
@@ -70,7 +73,10 @@ beforeEach(async () => {
       return page.length;
     });
 });
-afterEach(() => close());
+afterEach(() => {
+  jest.useRealTimers();
+  close();
+});
 
 const add = (count: number) =>
   db.write((tx) =>
@@ -140,6 +146,7 @@ it('still indexes now when background work cannot be scheduled', async () => {
 });
 
 it('never saves the same page of results twice at once', async () => {
+  jest.useRealTimers();
   let running = 0;
   jest.mocked(drainResults).mockImplementation(async () => {
     running += 1;
@@ -160,4 +167,24 @@ it('stores finished work even when reading fails', async () => {
   });
   await expect(catchUp(db)).rejects.toThrow('recognizer not ready');
   expect(await found('background')).toEqual([2]);
+});
+
+it('goes on by itself after a problem', async () => {
+  await add(1);
+  jest.mocked(processPending).mockRejectedValueOnce(new Error('recognizer not ready'));
+  queue = [{ id: 1, stamp: '0@', uri: 'shot1' }];
+  await expect(catchUp(db)).rejects.toThrow('recognizer not ready');
+  expect(await found('text')).toEqual([]);
+  await jest.advanceTimersByTimeAsync(5_000);
+  expect(await found('text')).toEqual([1]);
+  expect(jest.getTimerCount()).toBe(0);
+});
+
+it('gives up after a few tries until the app is used again', async () => {
+  await add(1);
+  jest.mocked(processPending).mockRejectedValue(new Error('recognizer not ready'));
+  await expect(catchUp(db)).rejects.toThrow();
+  for (let i = 0; i < 8; i += 1) await jest.advanceTimersByTimeAsync(120_000);
+  expect(jest.getTimerCount()).toBe(0);
+  expect(processPending).toHaveBeenCalledTimes(5);
 });

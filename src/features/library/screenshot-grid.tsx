@@ -1,5 +1,5 @@
-import { FlashList } from '@shopify/flash-list';
-import { useMemo, type ReactElement } from 'react';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,10 +39,26 @@ interface Props {
   onRefresh?: () => void;
   /** Only for lists that are sorted by date. */
   groupByMonth?: boolean;
+  /** False when something else is above the grid, below the phone's status bar. */
+  startsAtTop?: boolean;
+  /** What `items` answers. When it changes, the grid starts from its beginning again. */
+  question?: unknown;
 }
 
 /** Any list of screenshots. Keeps only the visible part in memory. */
-export function ScreenshotGrid({ items, header, empty, groupByMonth = false, ...list }: Props) {
+export function ScreenshotGrid({
+  items,
+  header,
+  empty,
+  groupByMonth = false,
+  startsAtTop = true,
+  question,
+  ...list
+}: Props) {
+  const grid = useRef<FlashListRef<Row>>(null);
+  useEffect(() => {
+    grid.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [question]);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const available = width - insets.left - insets.right;
@@ -55,8 +71,10 @@ export function ScreenshotGrid({ items, header, empty, groupByMonth = false, ...
 
   return (
     <FlashList
+      ref={grid}
       testID="screenshot-grid"
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       key={columns}
       data={rows}
       extraData={tileHeight}
@@ -81,8 +99,10 @@ export function ScreenshotGrid({ items, header, empty, groupByMonth = false, ...
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       onEndReachedThreshold={1}
+      // Better matches belong at the top, so the grid must not move down to keep its place.
+      maintainVisibleContentPosition={{ disabled: question !== undefined }}
       contentContainerStyle={{
-        paddingTop: insets.top + 16,
+        paddingTop: startsAtTop ? insets.top + 16 : 0,
         paddingBottom: insets.bottom + PAGE_END,
         paddingLeft: insets.left,
         paddingRight: insets.right,
