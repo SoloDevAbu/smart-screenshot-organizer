@@ -1,16 +1,16 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { AppState, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { Body, Button, Card } from '@/components/ui';
-import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
-import { catchUp } from '@/features/indexing/catch-up';
+import { useIndexProgress } from '@/features/indexing/progress';
+import { useLibrary } from '@/features/library/library-store';
+import { ScreenshotGrid } from '@/features/library/screenshot-grid';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
 
-import { Results } from './results';
 import { isEmptyRequest, PERIODS, type Period } from './search';
 import { useSearch } from './search-store';
 
@@ -181,18 +181,18 @@ export function SearchView() {
 
   useFocusEffect(
     useCallback(() => {
-      const update = () => {
-        void refresh();
-        // Again once everything is read and sorted, which may take a while.
-        getDatabase()
-          .then(catchUp)
-          .then(refresh, () => undefined);
-      };
-      update();
-      const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') update();
-      });
-      return () => subscription.remove();
+      void refresh();
+      const subscriptions = [
+        // New text was read and sorted.
+        useIndexProgress.subscribe((now, before) => {
+          if (now.revision !== before.revision) void refresh();
+        }),
+        // Screenshots were added to or removed from the phone.
+        useLibrary.subscribe((now, before) => {
+          if (now.items !== before.items) void refresh();
+        }),
+      ];
+      return () => subscriptions.forEach((unsubscribe) => unsubscribe());
     }, [refresh]),
   );
 
@@ -209,8 +209,9 @@ export function SearchView() {
       </Text>
       <SearchField />
       <View className="h-3" />
-      <Results
+      <ScreenshotGrid
         items={items}
+        startsAtTop={false}
         question={answered}
         header={<Filters />}
         empty={<Empty />}
