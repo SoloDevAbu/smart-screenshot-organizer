@@ -116,6 +116,13 @@ describe('copies', () => {
     expect([...review.preselected].sort()).toEqual([1, 6]);
   });
 
+  it('keeps the one in the photo library instead of one shared in from another app', async () => {
+    await add({ ...copy(1), days: 9 }, { ...copy(2), days: 1 });
+    await run('UPDATE screenshots SET asset_id = NULL WHERE id = 1');
+    const review = await loadReview(db, 'copies', NOW);
+    expect([...review.preselected]).toEqual([1]);
+  });
+
   it('leaves out files that cannot be read, are unread or are not available', async () => {
     jest.mocked(digestFile).mockRejectedValueOnce(new Error('Only in iCloud'));
     await add(copy(1), copy(2), { ...copy(3), status: 0 }, { ...copy(4), is_available: 0 });

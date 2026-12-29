@@ -62,10 +62,13 @@ function noteOf({ item, isBest }: { item: ReviewItem; isBest: boolean }): string
   return isBest ? 'Best to keep' : null;
 }
 
-/** The phone asks by itself, except before Android 11 and for images that belong to the app. */
-function needsOwnQuestion(items: readonly ReviewItem[]): boolean {
-  const isOldAndroid = Platform.OS === 'android' && Number(Platform.Version) < 30;
-  return isOldAndroid || items.some((item) => item.asset_id === null);
+function whereTheyGo(items: readonly ReviewItem[]): string {
+  if (Platform.OS !== 'ios') return 'They are deleted from your phone for good.';
+  const photos = 'in Recently Deleted for up to 30 days. The space is free after that.';
+  const shared = items.filter((item) => item.asset_id === null).length;
+  if (shared === 0) return `Photos keeps them ${photos}`;
+  const gone = 'Images that you shared from other apps are deleted for good.';
+  return shared === items.length ? gone : `${gone} Photos keeps the others ${photos}`;
 }
 
 function ask(title: string, message: string): Promise<boolean> {
@@ -183,13 +186,14 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
   };
   const remove = () =>
     run(async (db) => {
-      if (emptied.size > 0 || needsOwnQuestion(chosen)) {
-        const warning =
-          emptied.size > 0 ? 'You selected every copy in at least one set, so none stays. ' : '';
-        const message = `${warning}This cannot be undone.`;
+      // Otherwise the phone asks, or `deleteScreenshots` where the phone does not.
+      const isConfirmed = emptied.size > 0;
+      if (isConfirmed) {
+        const message =
+          'You selected every copy in at least one set, so none stays. This cannot be undone.';
         if (!(await ask(`Delete ${formatCount(chosen.length)}?`, message))) return;
       }
-      if (await deleteSelected(db, review, selected)) {
+      if (await deleteSelected(db, review, selected, { isConfirmed })) {
         announce(`Deleted ${formatCount(chosen.length)}`);
       }
     });
@@ -285,11 +289,7 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
                 onPress={() => void keepThese(chosen)}
               />
             ) : null}
-            <Text className="text-xs text-muted dark:text-muted-dark">
-              {Platform.OS === 'ios'
-                ? 'Photos keeps them in Recently Deleted for up to 30 days. The space is free after that.'
-                : 'They are deleted from your phone for good.'}
-            </Text>
+            <Text className="text-xs text-muted dark:text-muted-dark">{whereTheyGo(chosen)}</Text>
           </>
         ) : (
           <Body>Nothing selected.</Body>

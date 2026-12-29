@@ -10,6 +10,10 @@ public class ScreenshotEngineModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ScreenshotEngine")
 
+    OnCreate {
+      ImageSharing.queue.async(execute: ImageSharing.removeCopies)
+    }
+
     AsyncFunction("processImage") { (uri: String) -> [String: Any] in
       let image = try ImageProcessor.process(uri: uri)
       return [
@@ -33,6 +37,26 @@ public class ScreenshotEngineModule: Module {
     AsyncFunction("digestFile") { (uri: String) -> String in
       try ImageProcessor.digest(uri: uri)
     }.runOnQueue(DispatchQueue.global(qos: .utility))
+
+    AsyncFunction("listImported") { () -> String in
+      try ImportedImages.list()
+    }
+
+    AsyncFunction("deleteImported") { (uris: [String]) in
+      try ImportedImages.delete(uris: uris)
+    }
+
+    AsyncFunction("getImportedFile") { (uri: String) -> String in
+      try ImportedImages.file(uri: uri).absoluteString
+    }
+
+    AsyncFunction("shareImages") { [weak self] (uris: [String], promise: Promise) in
+      ImageSharing.share(uris, from: self?.appContext, promise)
+    }.runOnQueue(ImageSharing.queue)
+
+    AsyncFunction("exportImages") { [weak self] (uris: [String], promise: Promise) in
+      ImageSharing.export(uris, from: self?.appContext, promise)
+    }.runOnQueue(ImageSharing.queue)
 
     // On this queue no image is in progress.
     AsyncFunction("setQueue") { (items: [QueueItem]) in

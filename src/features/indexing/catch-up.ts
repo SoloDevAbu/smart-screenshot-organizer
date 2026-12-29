@@ -5,8 +5,9 @@ import {
   scheduleBackgroundWork,
   setQueue,
 } from '@engine';
-import { listPending, saveIndexResults } from '@/db/screenshots';
+import { listPending, saveIndexResults, type Shown } from '@/db/screenshots';
 import type { Database } from '@/db/types';
+import { canSeePhotos, getPhotoAccess } from '@/features/library/access';
 import { organizePending } from '@/features/organize/organize';
 import { coalesce } from '@/lib/coalesce';
 
@@ -18,19 +19,24 @@ const BATCH = 20;
 /** Waits before reading goes on by itself after a problem or a hot phone, in milliseconds. */
 const RETRY_AFTER = [5_000, 15_000, 60_000, 120_000];
 
+/** Without access to photos, trying to read them would only mark them as unreadable. */
+const getReadable = async (): Promise<Shown> =>
+  canSeePhotos(await getPhotoAccess()) ? 'all' : 'imported';
+
 /** One at a time: two at once would both remove the same page of results. */
 const save = coalesce(async (db: Database): Promise<void> => {
   const saved = await drainResults((results) => saveIndexResults(db, results));
   const sorted = await organizePending(db);
-  if (saved > 0 || sorted > 0) await publishProgress(db);
+  if (saved > 0 || sorted > 0) await publishProgress(db, await getReadable());
 });
 
 /** Queues every screenshot that has not been read, the newest first. Resolves with how many. */
 async function fillQueue(db: Database): Promise<number> {
-  const items = await listPending(db);
+  const shown = await getReadable();
+  const items = await listPending(db, shown);
   if (items.length > 0) {
     await setQueue(items);
-    await publishProgress(db);
+    await publishProgress(db, shown);
   }
   return items.length;
 }
@@ -54,6 +60,8 @@ const work = coalesce(async (db: Database, tries: number): Promise<void> => {
   let isUnfinished = true;
   try {
     await save(db);
+    // The queue can still hold photos from before the access was taken away.
+    if ((await getReadable()) === 'imported') await setQueue(await listPending(db, 'imported'));
     await processQueue(db);
     // The database decides what is left. This also repairs a queue that a crash left incomplete. An
     // unfinished queue means that the phone is too hot to go on.
@@ -91,6 +99,6 @@ export async function indexNewScreenshots(db: Database): Promise<void> {
 
 export async function startIndexing(db: Database): Promise<void> {
   await db.write((tx) => tx.runAsync('UPDATE screenshots SET status = 0 WHERE status = 3', []));
-  await publishProgress(db);
+  await publishProgress(db, await getReadable());
   await Promise.allSettled([scheduleBackgroundWork(), catchUp(db)]);
 }

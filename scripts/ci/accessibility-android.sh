@@ -10,6 +10,7 @@ SCREENS=(
   search:search
   search-results:search
   collections:collections
+  favorites:album/favorites
   settings:settings
   storage:cleanup
   copies:cleanup/copies

@@ -1,0 +1,66 @@
+appId: com.solodevabu.screenshotorganizer
+name: Several screenshots go into a collection and get a tag
+---
+- runFlow: steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- longPressOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+- tapOn: Select all
+- extendedWaitUntil:
+    visible: 4 selected
+    timeout: 20000
+- takeScreenshot: collections-selecting
+- tapOn: { id: select-collections }
+- tapOn: { id: group-name }
+- inputText: Trips
+- takeScreenshot: collections-sheet
+- tapOn: { id: add-group }
+# The iPhone's test driver cannot see check marks. The number on the tab below proves them.
+- extendedWaitUntil:
+    notVisible: There are no collections yet.*
+    timeout: 20000
+- assertVisible: Trips
+- takeScreenshot: collections-filed
+# Not by its name, which the iPhone's keyboard also has.
+- tapOn: { id: close-sheet }
+- assertNotVisible: { id: selection-bar }
+
+- longPressOn: { id: screenshot-tile, index: 0 }
+- tapOn: { id: select-favorite }
+- extendedWaitUntil:
+    visible: Screenshot, .*, favorite
+    timeout: 20000
+
+# The same collection and favorites on the tab.
+- tapOn: Collections
+- extendedWaitUntil:
+    visible: Trips, 4 screenshots
+    timeout: 20000
+- assertVisible: Favorites, 1 screenshot
+- takeScreenshot: collections-tab
+- tapOn: Trips, 4 screenshots
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 20000
+- tapOn: Pin
+- extendedWaitUntil:
+    visible: Unpin
+    timeout: 20000
+- takeScreenshot: collections-album
+
+# A single screenshot shows where it is filed.
+- tapOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: { id: screenshot-preview }
+    timeout: 20000
+- scrollUntilVisible:
+    element: Trips
+    timeout: 60000
+- scrollUntilVisible:
+    element: Add tag
+    timeout: 60000
+- takeScreenshot: collections-detail

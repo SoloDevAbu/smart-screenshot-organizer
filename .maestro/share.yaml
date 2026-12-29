@@ -1,0 +1,63 @@
+appId: com.solodevabu.screenshotorganizer
+name: Images go out to other apps and come in from them
+---
+# Shares a screenshot with this app itself. That goes through the system's list of apps in both
+# directions, with the same limits as between two apps.
+- runFlow: steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- longPressOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+# The buttons do not fit next to each other.
+- swipe:
+    from: { id: select-category }
+    direction: LEFT
+- tapOn: { id: select-share }
+- waitForAnimationToEnd: { timeout: 10000 }
+- takeScreenshot: share-sheet
+- extendedWaitUntil:
+    visible: Screenshot Organizer
+    timeout: 60000
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: Screenshot Organizer
+# Here the test driver sees the app, but places it relative to the sheet instead of the screen. So
+# this taps where the second app in the sheet is, after Reminders.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { point: '39%,73%' }
+      - waitForAnimationToEnd: { timeout: 2000 }
+      - takeScreenshot: share-extension
+# The received image is one more. The app notices it by itself when it is in front again.
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- extendedWaitUntil:
+    visible: { id: screenshot-tile, index: 4 }
+    timeout: 60000
+- takeScreenshot: share-received
+
+# It is deleted after a question of the app's own, because the system does not know it.
+- longPressOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+- swipe:
+    from: { id: select-category }
+    direction: LEFT
+- tapOn: { id: select-delete }
+- extendedWaitUntil:
+    visible: Delete this screenshot\?
+    timeout: 20000
+- takeScreenshot: share-delete
+- tapOn:
+    text: Delete
+    below: Delete this screenshot\?
+- extendedWaitUntil:
+    notVisible: { id: screenshot-tile, index: 4 }
+    timeout: 20000

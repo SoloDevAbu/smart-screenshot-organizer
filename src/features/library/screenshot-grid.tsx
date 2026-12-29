@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PAGE_END } from '@/components/ui';
 import type { ScreenshotListItem } from '@/db/screenshots';
+import type { Selection } from '@/features/selection/use-selection';
 import { formatMonth } from '@/lib/format';
 
 import { ScreenshotTile } from './screenshot-tile';
@@ -43,6 +44,8 @@ interface Props {
   startsAtTop?: boolean;
   /** What `items` answers. When it changes, the grid starts from its beginning again. */
   question?: unknown;
+  /** Lets people select screenshots here, starting with a long press. */
+  selection?: Selection;
 }
 
 /** Any list of screenshots. Keeps only the visible part in memory. */
@@ -53,6 +56,7 @@ export function ScreenshotGrid({
   groupByMonth = false,
   startsAtTop = true,
   question,
+  selection,
   ...list
 }: Props) {
   const grid = useRef<FlashListRef<Row>>(null);
@@ -64,6 +68,8 @@ export function ScreenshotGrid({
   const available = width - insets.left - insets.right;
   const columns = Math.max(3, Math.floor(available / MIN_TILE_WIDTH));
   const tileHeight = Math.round((available / columns) * TILE_RATIO);
+  const selected = selection?.selected;
+  const extraData = useMemo(() => ({ tileHeight, selected }), [tileHeight, selected]);
   const rows = useMemo<Row[]>(
     () => (groupByMonth ? withMonths(items) : items),
     [items, groupByMonth],
@@ -77,7 +83,7 @@ export function ScreenshotGrid({
       keyboardDismissMode="on-drag"
       key={columns}
       data={rows}
-      extraData={tileHeight}
+      extraData={extraData}
       numColumns={columns}
       keyExtractor={(row) => ('month' in row ? row.month : String(row.id))}
       getItemType={(row) => ('month' in row ? 'month' : 'tile')}
@@ -93,7 +99,12 @@ export function ScreenshotGrid({
             {row.month}
           </Text>
         ) : (
-          <ScreenshotTile item={row} height={tileHeight} />
+          <ScreenshotTile
+            item={row}
+            height={tileHeight}
+            isSelected={selected?.has(row.id)}
+            onToggle={selection?.toggle}
+          />
         )
       }
       ListHeaderComponent={header}

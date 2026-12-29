@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Button, Card, Page } from '@/components/ui';
 import { setScreenProtected } from '@vault';
 
 import { RecoveryCode, RecoveryCodeForm } from './recovery-code';
 import { RestorePage } from './restore-page';
 import { useVault } from './vault-store';
-import { LinkButton, VaultErrorText } from './vault-ui';
+import { VaultErrorText } from './vault-ui';
 
 /** Shows `children` only while the vault is open. Leaving the vault locks it. */
 export function VaultGate({ children }: { children: ReactNode }) {

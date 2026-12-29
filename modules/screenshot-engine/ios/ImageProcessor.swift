@@ -12,21 +12,6 @@ struct ProcessedImage {
   let byteSize: Int
 }
 
-enum ImageError: LocalizedError {
-  case unsupportedAddress
-  case unreadable
-  case onlyInCloud
-
-  var errorDescription: String? {
-    switch self {
-    case .unsupportedAddress: return "Image is not available"
-    case .unreadable: return "Not a readable image"
-    // JavaScript knows this text: it is the one failure that can go away by itself.
-    case .onlyInCloud: return "Only in iCloud"
-    }
-  }
-}
-
 enum ImageProcessor {
   /// About one 1290 x 2016 screen: 10 MB in memory, and still sharp enough for small text.
   private static let maxPixels = 2_600_000.0
@@ -41,7 +26,8 @@ enum ImageProcessor {
   /// Too small for Vision, and so for any text.
   private static let minSide = 32
 
-  /// Throws `ImageError` if this is not a usable image. Takes `file://` and `ph://` addresses.
+  /// Throws `ImageError` if this is not a usable image. Takes `file://`, `ph://` and
+  /// `imported://` addresses.
   static func process(uri: String) throws -> ProcessedImage {
     // Frees each image straight away instead of when the whole queue is finished.
     try autoreleasepool {
@@ -61,7 +47,14 @@ enum ImageProcessor {
 
   private static func file(uri: String) throws -> Data {
     if uri.hasPrefix(PhotoLibrary.scheme) { return try PhotoLibrary.data(uri: uri) }
-    guard let url = URL(string: uri), url.isFileURL else { throw ImageError.unsupportedAddress }
+    let url: URL
+    if uri.hasPrefix(ImportedImages.scheme) {
+      url = try ImportedImages.file(uri: uri)
+    } else if let address = URL(string: uri), address.isFileURL {
+      url = address
+    } else {
+      throw ImageError.unsupportedAddress
+    }
     guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
       throw ImageError.unreadable
     }

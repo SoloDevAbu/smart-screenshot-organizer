@@ -14,7 +14,7 @@ export interface QueueItem {
   id: number;
   /** Comes back with the result, to recognize one that is about an older version of the image. */
   stamp: string;
-  /** `file://` on both systems, `content://` on Android and `ph://` on iOS. */
+  /** `file://` on both systems, `content://` on Android, `ph://` and `imported://` on iOS. */
   uri: string;
 }
 
@@ -50,12 +50,24 @@ export interface PhoneListing {
   index: string;
 }
 
+export interface HandedOver {
+  /** 0 when the person cancelled. Android does not tell, and always says all. */
+  count: number;
+  /** Images that cannot be read now, for example because they are only in iCloud. */
+  skipped: number;
+}
+
 interface NativeEngine {
   processImage(uri: string): Promise<ProcessedImage>;
   getLibraryState(): Promise<string | null>;
   listScreenshots(): Promise<PhoneListing>;
   findExisting(assetIds: string[]): Promise<string[]>;
   digestFile(uri: string): Promise<string>;
+  listImported(): Promise<string>;
+  deleteImported(uris: string[]): Promise<void>;
+  getImportedFile(uri: string): Promise<string>;
+  shareImages(uris: string[]): Promise<HandedOver>;
+  exportImages(uris: string[]): Promise<HandedOver>;
   setQueue(items: QueueItem[]): Promise<void>;
   hasQueuedWork(): Promise<boolean>;
   processPending(limit: number): Promise<number>;
@@ -86,6 +98,25 @@ export const findExisting = (assetIds: string[]) => native.findExisting(assetIds
 
 /** SHA-256 of the image file. Files with the same digest are the same, byte for byte. */
 export const digestFile = (uri: string) => native.digestFile(uri);
+
+/**
+ * Takes over what other apps shared since the last call. Resolves with every image that was ever
+ * shared in and not deleted, as the text of a JSON list for SQLite to read:
+ * `[uri, receivedAt, byteSize]`. Needs no photo access.
+ */
+export const listImported = () => native.listImported();
+
+/** Deletes shared-in images for good: the app has the only copy. */
+export const deleteImported = (uris: string[]) => native.deleteImported(uris);
+
+/** An address of a shared-in image that everything can read, not only this module. */
+export const getImportedFile = (uri: string) => native.getImportedFile(uri);
+
+/** Shows the system's list of apps to share images with. */
+export const shareImages = (uris: string[]) => native.shareImages(uris);
+
+/** Lets the person choose a folder, and copies images into it. */
+export const exportImages = (uris: string[]) => native.exportImages(uris);
 
 /**
  * Replaces the on-disk queue, which survives the app being closed. The first item is read first.

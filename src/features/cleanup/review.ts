@@ -37,12 +37,16 @@ export interface Review {
  */
 export const REVIEW_LIMIT = 500;
 
-/** The one to keep comes first: something wanted, then the sharpest, then the original. */
+/**
+ * The one to keep comes first: something wanted, then the sharpest, then one in the photo library,
+ * because images shared in from other apps go away with this app. Then the original.
+ */
 function byWorth(a: ReviewItem, b: ReviewItem): number {
   return (
     Number(isWanted(b)) - Number(isWanted(a)) ||
     b.is_in_use - a.is_in_use ||
     b.width * b.height - a.width * a.height ||
+    Number(a.asset_id === null) - Number(b.asset_id === null) ||
     a.taken_at - b.taken_at ||
     a.id - b.id
   );
@@ -134,8 +138,8 @@ export const emptiedGroups = (review: Review, selected: ReadonlySet<number>): Re
     : review.groups.filter((group) => group.items.every((item) => selected.has(item.id)));
 
 /**
- * Deletes the selected screenshots after the phone has asked the person. Resolves with false when
- * they decline.
+ * Deletes the selected screenshots after the person was asked, by the phone or by the app. Resolves
+ * with false when they decline. `isConfirmed` if they have already agreed to a question of the app.
  *
  * What was reviewed must still be true: another app can have deleted or edited the very copy that
  * was meant to stay. Nothing is deleted then.
@@ -144,6 +148,7 @@ export async function deleteSelected(
   db: Database,
   review: Review,
   selected: ReadonlySet<number>,
+  { isConfirmed = false } = {},
 ): Promise<boolean> {
   await refreshLibrary();
   const { access, hasFailed } = useLibrary.getState();
@@ -165,6 +170,7 @@ export async function deleteSelected(
   return deleteScreenshots(
     db,
     touched.filter((item) => selected.has(item.id)),
+    { isConfirmed },
   );
 }
 

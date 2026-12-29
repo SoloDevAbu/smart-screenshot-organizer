@@ -80,6 +80,34 @@ it('warns before the last copy goes', async () => {
   expect(deleteScreenshots).not.toHaveBeenCalled();
 });
 
+it('leaves the question about shared-in images to the deletion, and asks only once itself', async () => {
+  mockSection = 'copies';
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_, __, buttons) => {
+    buttons?.[1]?.onPress?.();
+  });
+  alert.mockClear();
+  await mockDatabase.write((tx) =>
+    tx.runAsync('UPDATE screenshots SET asset_id = NULL WHERE id = 2', []),
+  );
+  await render(<ReviewScreen />);
+  expect(await screen.findAllByTestId('review-tile')).toHaveLength(3);
+  expect(
+    screen.getByText(/shared from other apps are deleted for good. Photos keeps the others/),
+  ).toBeOnTheScreen();
+  jest.mocked(deleteScreenshots).mockResolvedValueOnce(false);
+  await fireEvent.press(screen.getByTestId('delete-selected'));
+  await waitFor(() => expect(deleteScreenshots).toHaveBeenCalledTimes(1));
+  expect(alert).not.toHaveBeenCalled();
+  expect(jest.mocked(deleteScreenshots).mock.calls[0]?.[2]).toEqual({ isConfirmed: false });
+  // All of them: the app asks here, so the deletion must not ask the same again.
+  await waitFor(() => expect(screen.getByTestId('delete-selected')).toBeEnabled());
+  await fireEvent.press(screen.getAllByTestId('review-tile')[0]!);
+  await fireEvent.press(screen.getByTestId('delete-selected'));
+  await waitFor(() => expect(deleteScreenshots).toHaveBeenCalledTimes(2));
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(deleteScreenshots).mock.calls[1]?.[2]).toEqual({ isConfirmed: true });
+});
+
 it('goes back to the safe selection when the list has changed meanwhile', async () => {
   mockSection = 'copies';
   await render(<ReviewScreen />);
