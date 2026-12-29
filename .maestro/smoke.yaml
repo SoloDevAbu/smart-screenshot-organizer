@@ -16,9 +16,12 @@ name: Tabs open and text recognition works on the device
 - takeScreenshot: settings
 - scrollUntilVisible:
     element: { id: engine-check }
+# To the end of the page, because the button can still be behind the tab bar.
+- scroll
 - tapOn: { id: engine-check }
-# Waits its turn behind the screenshots, whose text is read at the same time.
-- extendedWaitUntil:
-    visible: Working\. Read in .*
+# Waits its turn behind the screenshots, whose text is read at the same time. The result makes the
+# page longer.
+- scrollUntilVisible:
+    element: Working\. Read in .*
     timeout: 150000
 - takeScreenshot: engine-check
