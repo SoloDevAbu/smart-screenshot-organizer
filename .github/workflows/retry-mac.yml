@@ -1,0 +1,51 @@
+# GitHub gives up on a job when it finds no free Mac within about 15 minutes. This asks again, so
+# that nobody has to. Jobs that ran and failed are never repeated here.
+name: Ask for a Mac again
+
+on:
+  workflow_run:
+    workflows: [CI, Store screenshots]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Ask again
+    if: >-
+      github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 8 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          # Repeating an old run would stop a newer one of the same pull request. Runs for pushes to
+          # main never stop each other.
+          if [ "$EVENT" != push ]; then
+            newest=$(gh api -X GET "$api/actions/workflows/$WORKFLOW/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 --jq '.workflow_runs[0].id')
+            [ "$newest" = "$RUN_ID" ] || { echo 'There is a newer run'; exit 0; }
+          fi
+          jobs=$(gh api "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled") | .id')
+          for job in $jobs; do
+            notes=$(gh api "$api/check-runs/$job/annotations" --jq '.[].message')
+            # Another reason means that a person or a newer push stopped the run.
+            grep -q 'not acquired by Runner' <<< "$notes" || { echo "Job $job was stopped"; exit 0; }
+          done
+          for job in $jobs; do
+            gh api -X POST "$api/actions/jobs/$job/rerun"
+            echo "No Mac was free for job $job. Asked again."
+            break # Jobs that come after this one are repeated with it.
+          done
