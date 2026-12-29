@@ -1,0 +1,50 @@
+name: Reading probe
+on:
+  push:
+    branches: [claude/project-thread-y3zox2]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: f
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.f.outputs.hash }}
+          fail-on-cache-miss: true
+      - run: scripts/ci/repack.sh ios
+      - run: |
+          python3 - <<'P'
+          s = open('scripts/ci/e2e-ios.sh').read()
+          start = s.index('step "Running the flows"')
+          s = s[:start] + r'''
+          for i in $(seq 10); do
+            step "Round $i"
+            limit 900 maestro --device "$device" test --no-ansi --debug-output "$RESULTS/m$i" .maestro/smoke.yaml && continue
+            pid=$(pgrep -x ScreenshotOrganizer | head -1) || true
+            uptime; vm_stat | head -6
+            [ -n "$pid" ] || { step "App not running"; continue; }
+            ps -o pid,%cpu,time,rss -p "$pid"
+            sample "$pid" 3 -mayDie 2> /dev/null | grep -vE '^$' | head -220
+            sleep 120
+            step "Two minutes later"; ps -o pid,%cpu,time,rss -p "$pid"
+            xcrun simctl io "$device" screenshot "$RESULTS/later-$i.png"
+            log_images
+            exit 1
+          done
+          '''.replace('\n          ', '\n')
+          open('scripts/ci/e2e-ios.sh', 'w').write(s)
+          P
+          bash -n scripts/ci/e2e-ios.sh
+          scripts/ci/e2e-ios.sh build/app.app
