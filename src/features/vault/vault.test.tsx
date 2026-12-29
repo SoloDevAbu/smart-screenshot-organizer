@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert, Text } from 'react-native';
+import { Alert } from 'react-native';
+
+import { Body } from '@/components/ui';
 
 import { CODE, exportBackup, item, resetVault, setScreenProtected, vault } from './fake-vault';
 import { VaultGate } from './vault-gate';
@@ -43,7 +45,7 @@ beforeEach(() => {
 });
 
 it('sets up a vault and shows the recovery code before anything else', async () => {
-  await render(<VaultGate>{<Text>Inside</Text>}</VaultGate>);
+  await render(<VaultGate>{<Body>Inside</Body>}</VaultGate>);
   await press('Set up the vault');
   expect(await screen.findByTestId('recovery-code')).toHaveTextContent(
     '0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV',

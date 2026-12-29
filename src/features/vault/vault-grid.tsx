@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body, Card } from '@/components/ui';
+import { Body, Card, Title } from '@/components/ui';
 import { VaultImage, type VaultItem } from '@vault';
 
 import { confirmDelete, confirmMoveOut } from './vault-actions';
@@ -43,9 +43,7 @@ export function VaultGrid() {
 
   const header = (
     <View className="px-5 pb-3" style={{ paddingTop: insets.top + 16 }}>
-      <Text accessibilityRole="header" className="text-3xl font-bold text-ink dark:text-ink-dark">
-        Private vault
-      </Text>
+      <Title>Private vault</Title>
       {selected === null ? (
         <Bar>
           <LinkButton label="Close" onPress={() => router.back()} />

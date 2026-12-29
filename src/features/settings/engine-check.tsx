@@ -1,10 +1,9 @@
 import { Asset } from 'expo-asset';
 import { useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 
 import { getMemoryUsage, processImage } from '@engine';
 import sample from '@/assets/images/engine-check.png';
-import { Body, Button, Card } from '@/components/ui';
+import { announce, Body, Button, Card } from '@/components/ui';
 
 /** Words in the sample image. Two are enough: recognition is not always perfect. */
 const EXPECTED = ['payment', 'bookshop', 'order'];
@@ -39,7 +38,7 @@ export function EngineCheck() {
     const result = await runEngineCheck();
     setOutcome(result);
     setBusy(false);
-    AccessibilityInfo.announceForAccessibility(describe(result));
+    announce(describe(result));
   };
 
   return (

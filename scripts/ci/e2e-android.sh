@@ -40,6 +40,8 @@ if grep -E "AndroidRuntime: Process: $APP_ID|SQLITE_CORRUPT" "$RESULTS/logcat.tx
   echo "::error::The app crashed"; exit 1
 fi
 
+scripts/ci/accessibility-android.sh
+
 # Move a screenshot into the vault, and look for it in everything the app has stored.
 run_last_flow() {
   local flow=$1

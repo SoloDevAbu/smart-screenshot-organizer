@@ -23,7 +23,7 @@ export function Chip({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
       onPress={onPress}
-      className={`min-h-11 justify-center rounded-full px-4 active:opacity-80 ${
+      className={`min-h-12 min-w-12 items-center justify-center rounded-full px-4 active:opacity-80 ${
         selected ? 'bg-brand' : unselected
       }`}
     >

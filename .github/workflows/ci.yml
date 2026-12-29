@@ -45,7 +45,7 @@ jobs:
       - id: ios_key
         env:
           APP: ${{ steps.fingerprint.outputs.ios }}
-          TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/e2e-ios.sh', 'scripts/ci/show-face.c', 'scripts/ci/check-vault-data.mjs') }}
+          TESTS: ${{ hashFiles('.maestro/**', 'scripts/ci/common.sh', 'scripts/ci/repack.sh', 'scripts/ci/simulator.sh', 'scripts/ci/e2e-ios.sh', 'scripts/ci/show-face.c', 'scripts/ci/check-vault-data.mjs') }}
         run: echo "key=ios-passed-$APP-$TESTS" >> "$GITHUB_OUTPUT"
       # Pull requests skip slow native jobs when the same native code has already passed them.
       - id: kotlin_passed
@@ -314,11 +314,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Not needed for pull requests, like the job above.
+  scale-ios:
+    name: iPhone with 10,000 screenshots
+    needs: ios
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+          fail-on-cache-miss: true
+      - run: scripts/ci/repack.sh ios
+      - run: scripts/ci/scale-ios.sh build/app.app
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scale-ios-results
+          path: build/results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The only check that branch protection has to require.
   passed:
     name: All checks passed
     if: always()
-    needs: [checks, security, codeql, codeql-kotlin, android, ios, size, scale]
+    needs: [checks, security, codeql, codeql-kotlin, android, ios, size, scale, scale-ios]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -332,7 +362,7 @@ jobs:
             --arg kotlin "$KOTLIN_CHANGED" '
             to_entries | map(select(
               .value.result != "success" and
-              ((.key == "scale" and .value.result == "skipped") | not) and
+              (((.key == "scale" or .key == "scale-ios") and .value.result == "skipped") | not) and
               ((.value.result == "skipped" and $pr and
                 (.key == "size" or (.key == "ios" and $ios == "false") or
                   (.key == "codeql-kotlin" and $kotlin == "false"))) | not)

@@ -32,3 +32,13 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+// Everything that a component test leaves on the screen has to be usable for everybody. Loaded only
+// here, because the other tests run without React Native.
+if (expect.getState().testPath?.endsWith('.tsx')) {
+  afterEach(async () => {
+    const { expectAccessible } =
+      jest.requireActual<typeof import('@/test/accessibility')>('@/test/accessibility');
+    await expectAccessible();
+  });
+}
