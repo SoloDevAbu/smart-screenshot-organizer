@@ -7,9 +7,11 @@ name: Photo access brings in the screenshots and their text
     timeout: 60000
 - takeScreenshot: library-question
 - tapOn: { id: ask-for-access }
+# iOS loads previews of the photos first. A busy Mac needed over a minute, and the question then
+# also covered the next flow.
 - extendedWaitUntil:
     visible: Allow all|Allow Full Access
-    timeout: 60000
+    timeout: 240000
 - tapOn: Allow all|Allow Full Access
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
