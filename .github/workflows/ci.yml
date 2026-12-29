@@ -235,19 +235,7 @@ jobs:
       - if: steps.app.outputs.cache-hit == 'true'
         run: scripts/ci/repack.sh ios
       - if: steps.app.outputs.cache-hit != 'true'
-        id: ccache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/ccache
-          key: ccache-ios-${{ steps.fingerprint.outputs.hash }}
-          restore-keys: ccache-ios-
-      - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ci/build-ios.sh
-      - if: steps.app.outputs.cache-hit != 'true' && steps.ccache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/ccache
-          key: ${{ steps.ccache.outputs.cache-primary-key }}
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
