@@ -23,7 +23,7 @@ jest.mock('expo-media-library', () => ({
     { delete: jest.fn() },
   ),
 }));
-jest.mock('@/features/library/library-store', () => ({ reloadLibrary: jest.fn() }));
+jest.mock('@/features/library/library-store', () => ({ reloadLibrary: async () => undefined }));
 
 const SECRET = 'pelican passport 7731';
 const row = { id: 1, asset_id: '10', uri: 'content://10', taken_at: 5 };
@@ -39,13 +39,10 @@ beforeEach(async () => {
   ({ db, close } = await openTestDatabase(sqlite));
   await migrate(db);
   await db.write((tx) =>
-    tx.runAsync('INSERT INTO screenshots (id, asset_id, uri, taken_at, text) VALUES (?,?,?,?,?)', [
-      1,
-      '10',
-      'content://10',
-      5,
-      SECRET,
-    ]),
+    tx.runAsync(
+      'INSERT INTO screenshots (id, asset_id, uri, taken_at, text, status) VALUES (?,?,?,?,?,1)',
+      [1, '10', 'content://10', 5, SECRET],
+    ),
   );
   resetVault({ exists: true, items: [] });
   jest.mocked(Asset.delete).mockReset().mockResolvedValue(undefined);
@@ -97,6 +94,13 @@ it('forgets the text when only the first attempt to check the photo fails', asyn
   expect(await moveToVault(db, row)).toBe('moved');
   expect(await countScreenshots(db)).toBe(0);
   expect(filesWith('pelican')).toEqual([]);
+});
+
+it('does not move a screenshot that is being read again', async () => {
+  await db.write((tx) => tx.execAsync('UPDATE screenshots SET status = 0'));
+  await expect(moveToVault(db, row)).rejects.toThrow('still being read');
+  expect(Asset.delete).not.toHaveBeenCalled();
+  expect(vault.items).toEqual([]);
 });
 
 it('waits for a read that is still running', async () => {

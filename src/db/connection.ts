@@ -13,8 +13,9 @@ const PRAGMAS = `
   PRAGMA temp_store = MEMORY;
   PRAGMA cache_size = -2048;
   PRAGMA journal_size_limit = 1048576;
-  PRAGMA wal_checkpoint(TRUNCATE);
 `;
+
+const EMPTY_LOG = 'PRAGMA wal_checkpoint(TRUNCATE)';
 
 /**
  * Wraps the one SQLite connection. Transactions are queued here instead of using Expo's exclusive
@@ -22,6 +23,8 @@ const PRAGMAS = `
  */
 export async function createDatabase(connection: Writer): Promise<Database> {
   await connection.execAsync(PRAGMAS);
+  // Not one of the settings, because it fails on a phone without free storage.
+  await connection.execAsync(EMPTY_LOG).catch(() => undefined);
   let queue: Promise<unknown> = Promise.resolve();
 
   async function transaction<T>(task: (tx: Writer) => Promise<T>): Promise<T> {
@@ -41,7 +44,7 @@ export async function createDatabase(connection: Writer): Promise<Database> {
   async function emptyLog(): Promise<void> {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        return await connection.execAsync('PRAGMA wal_checkpoint(TRUNCATE)');
+        return await connection.execAsync(EMPTY_LOG);
       } catch (error) {
         if (attempt === 20) throw error;
         await new Promise((resolve) => setTimeout(resolve, 100));

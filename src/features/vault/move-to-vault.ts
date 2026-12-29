@@ -1,7 +1,8 @@
 import { Asset } from 'expo-media-library';
 
 import { findExisting } from '@engine';
-import type { Database, ScreenshotRow } from '@/db/types';
+import { getScreenshot } from '@/db/screenshots';
+import { ScreenshotStatus, type Database, type ScreenshotRow } from '@/db/types';
 import { reloadLibrary } from '@/features/library/library-store';
 import { deleteScreenshots, getOriginalUri } from '@/features/library/originals';
 import { addToVault, getVaultStatus, lockVault, undoAdd, unlockVault, VaultError } from '@vault';
@@ -24,7 +25,7 @@ const UNSURE =
 async function forgetIfGone(db: Database, { id, asset_id }: Original): Promise<boolean> {
   if (asset_id === null || (await findExisting([asset_id])).includes(asset_id)) return false;
   await db.write((tx) => tx.runAsync('DELETE FROM screenshots WHERE id = ?', [id]));
-  await reloadLibrary(db);
+  await reloadLibrary(db).catch(() => undefined);
   return true;
 }
 
@@ -49,6 +50,22 @@ export async function moveToVault(db: Database, row: Original): Promise<MoveResu
     await lockVault();
   }
 
+  // The photo may have changed since the screen showed it, and is then being read again. That text
+  // would arrive after the move, and stay on the phone unencrypted.
+  if ((await getScreenshot(db, row.id))?.status === ScreenshotStatus.Pending) {
+    await undoAdd([copy]);
+    throw new Error('This screenshot is still being read. Please try again in a moment.');
+  }
+  try {
+    return await removeOriginal(db, row, copy);
+  } finally {
+    // Its text is out of the database, but older versions of those pages may still be in the log. If
+    // this fails, the next start of the app does it.
+    await db.emptyLog().catch(() => undefined);
+  }
+}
+
+async function removeOriginal(db: Database, row: Original, copy: string): Promise<MoveResult> {
   let isMoved: boolean;
   try {
     isMoved = await deleteScreenshots(db, [row]);
@@ -62,12 +79,7 @@ export async function moveToVault(db: Database, row: Original): Promise<MoveResu
       throw error;
     }
   }
-  if (!isMoved) {
-    await undoAdd([copy]);
-    return 'cancelled';
-  }
-  // Its text is out of the database, but older versions of those pages may still be in the log. If
-  // this fails, the next start of the app does it.
-  await db.emptyLog().catch(() => undefined);
-  return 'moved';
+  if (isMoved) return 'moved';
+  await undoAdd([copy]);
+  return 'cancelled';
 }
