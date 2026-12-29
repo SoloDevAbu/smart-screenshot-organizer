@@ -28,6 +28,7 @@ name: Photo access brings in the screenshots and their text
     visible: Screenshot. Opens in full screen
     timeout: 120000
 - takeScreenshot: library-detail
+- runFlow: steps/wait-for-text.yaml
 - scrollUntilVisible:
     element: { id: copy-text }
     timeout: 60000
