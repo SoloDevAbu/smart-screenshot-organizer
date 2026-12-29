@@ -16,8 +16,8 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - tapOn: Next week
 - tapOn: { id: reminder-note }
 - inputText: Renew the passport
+# Not hiding the keyboard: on iOS 26 that swipe goes back to the page before.
 - takeScreenshot: reminder-form
-- hideKeyboard
 - tapOn: { id: save-reminder }
 - tapOn: { text: Allow, optional: true }
 - extendedWaitUntil:
@@ -41,7 +41,6 @@ name: A reminder arrives while the app is closed, and opens its screenshot
           timeout: 20000
       - tapOn: { id: reminder-note }
       - inputText: Pay the bill
-      - hideKeyboard
       - tapOn: { id: save-reminder }
       - extendedWaitUntil:
           notVisible: { id: save-reminder }
