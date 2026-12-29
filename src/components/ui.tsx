@@ -12,7 +12,10 @@ export function Page({ title, children }: { title: string; children: ReactNode }
     <ScrollView
       className="flex-1 bg-surface dark:bg-surface-dark"
       contentContainerClassName="gap-4 px-5"
-      contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + PAGE_END }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + PAGE_END,
+      }}
       keyboardShouldPersistTaps="handled"
     >
       <Text accessibilityRole="header" className="text-3xl font-bold text-ink dark:text-ink-dark">
