@@ -66,23 +66,29 @@ export async function countScreenshots(db: Database): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** Without access to photos, the app can only show what other apps shared with it. */
+export type Shown = 'all' | 'imported';
+const isShown = (shown: Shown) =>
+  shown === 'all' ? 'is_available = 1' : 'is_available = 1 AND asset_id IS NULL';
+
 /** Newest first. Pass the last item of the previous page to get the next one. */
 export async function listScreenshots(
   db: Reader,
   limit: number,
   after?: Pick<ScreenshotListItem, 'id' | 'taken_at'>,
+  shown: Shown = 'all',
 ): Promise<ScreenshotListItem[]> {
   return db.getAllAsync<ScreenshotListItem>(
     `SELECT ${LIST_COLUMNS} FROM screenshots s
-     WHERE s.is_available = 1 AND (s.taken_at, s.id) < (?, ?)
+     WHERE ${isShown(shown)} AND (s.taken_at, s.id) < (?, ?)
      ORDER BY s.taken_at DESC, s.id DESC LIMIT ?`,
     [after?.taken_at ?? Number.MAX_SAFE_INTEGER, after?.id ?? 0, limit],
   );
 }
 
-export async function listScreenshotIds(db: Reader): Promise<number[]> {
+export async function listScreenshotIds(db: Reader, shown: Shown = 'all'): Promise<number[]> {
   const rows = await db.getAllAsync<{ id: number }>(
-    'SELECT id FROM screenshots WHERE is_available = 1',
+    `SELECT id FROM screenshots WHERE ${isShown(shown)}`,
     [],
   );
   return rows.map((row) => row.id);

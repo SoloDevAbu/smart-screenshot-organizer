@@ -11,7 +11,9 @@ import { useSelection } from '@/features/selection/use-selection';
 
 import {
   askForAccess,
+  canSeePhotos,
   changeSelection,
+  getShown,
   loadMore,
   refreshLibrary,
   useLibrary,
@@ -21,32 +23,28 @@ import { ScreenshotGrid } from './screenshot-grid';
 /** Explains the system's question before it appears. */
 function AskForAccess() {
   return (
-    <Page title="Library">
-      <Card title="Bring in your screenshots">
-        <Body>
-          To find your screenshots, this app needs access to your photos. It opens only screenshots.
-        </Body>
-        <Body>
-          Everything stays on this phone. Nothing is uploaded, and there is no account. You can also
-          share only some photos and change that at any time.
-        </Body>
-        <Button testID="ask-for-access" label="Continue" onPress={() => void askForAccess()} />
-      </Card>
-    </Page>
+    <Card title="Bring in your screenshots">
+      <Body>
+        To find your screenshots, this app needs access to your photos. It opens only screenshots.
+      </Body>
+      <Body>
+        Everything stays on this phone. Nothing is uploaded, and there is no account. You can also
+        share only some photos and change that at any time.
+      </Body>
+      <Button testID="ask-for-access" label="Continue" onPress={() => void askForAccess()} />
+    </Card>
   );
 }
 
 function AccessIsOff() {
   return (
-    <Page title="Library">
-      <Card title="Photo access is off">
-        <Body>
-          Without it, the app cannot find your screenshots. You can turn it on in the settings of
-          your phone, under Photos. Everything stays on this phone.
-        </Body>
-        <Button label="Open settings" onPress={() => void Linking.openSettings()} />
-      </Card>
-    </Page>
+    <Card title="Photo access is off">
+      <Body>
+        Without it, the app cannot find your screenshots. You can turn it on in the settings of your
+        phone, under Photos. Everything stays on this phone.
+      </Body>
+      <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+    </Card>
   );
 }
 
@@ -79,6 +77,8 @@ function Header({ onSelect }: { onSelect: () => void }) {
           <Button label="Try again" onPress={() => void refreshLibrary()} />
         </Card>
       ) : null}
+      {access === 'ask' ? <AskForAccess /> : null}
+      {access === 'off' ? <AccessIsOff /> : null}
       {access === 'some' ? (
         <Card title="You share only some photos">
           <Body>Only the screenshots among them appear here.</Body>
@@ -106,8 +106,9 @@ export function LibraryScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const selection = useSelection();
 
-  if (access === 'ask') return <AskForAccess />;
-  if (access === 'off') return <AccessIsOff />;
+  if (!canSeePhotos(access) && items.length === 0) {
+    return <Page title="Library">{access === 'ask' ? <AskForAccess /> : <AccessIsOff />}</Page>;
+  }
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -129,7 +130,7 @@ export function LibraryScreen() {
       <SelectionBar
         selection={selection}
         startsAtTop
-        listAll={async () => listScreenshotIds(await getDatabase())}
+        listAll={async () => listScreenshotIds(await getDatabase(), getShown())}
       />
     </View>
   );

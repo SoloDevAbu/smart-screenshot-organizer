@@ -69,7 +69,8 @@
           }
         }
       ],
-      "./plugins/with-debug-internet"
+      "./plugins/with-debug-internet",
+      "./plugins/with-share-extension"
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }

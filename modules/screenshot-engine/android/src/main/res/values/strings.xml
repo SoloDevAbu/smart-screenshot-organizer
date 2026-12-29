@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="receive_working">Adding to your library</string>
+  <string name="receive_nothing">This could not be added</string>
+  <plurals name="receive_done">
+    <item quantity="one">%d image added. It stays on this phone.</item>
+    <item quantity="other">%d images added. They stay on this phone.</item>
+  </plurals>
+  <string name="receive_partly">%1$d added, %2$d could not be added</string>
+</resources>

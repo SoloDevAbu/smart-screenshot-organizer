@@ -5,3 +5,7 @@ vault=modules/private-vault
 xcrun swiftc -o build/vault-tests "$vault/ios/VaultFormat.swift" "$vault/ios/VaultStore.swift" \
   "$vault/swift-tests/main.swift"
 build/vault-tests "$vault/fixtures/sample.ssovault"
+engine=modules/screenshot-engine
+xcrun swiftc -o build/import-tests "$engine"/ios/{SharedInbox,ImportedImages,ImageError,WorkQueue}.swift \
+  "$engine/swift-tests/main.swift"
+build/import-tests

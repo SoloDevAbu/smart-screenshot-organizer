@@ -17,6 +17,7 @@ import { deleteScreenshots } from '@/features/library/originals';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
 import { chooseCategories } from '@/features/organize/organize';
 
+import { exportScreenshots, shareScreenshots } from './share';
 import type { Selection } from './use-selection';
 
 type OpenSheet = 'collection' | 'tag' | 'move' | 'category';
@@ -196,6 +197,18 @@ export function SelectionBar({
             label="Category"
             selected={false}
             onPress={() => setOpen('category')}
+          />
+          <Chip
+            testID="select-share"
+            label="Share"
+            selected={false}
+            onPress={() => void run((db) => shareScreenshots(db, ids))}
+          />
+          <Chip
+            testID="select-export"
+            label="Export"
+            selected={false}
+            onPress={() => void run((db) => exportScreenshots(db, ids))}
           />
           <Chip
             testID="select-delete"

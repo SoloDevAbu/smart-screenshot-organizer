@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
   getPermissionsAsync,
   presentPermissionsPicker,
   requestPermissionsAsync,
 } from 'expo-media-library';
 
-import { getLibraryState, listScreenshots } from '@engine';
+import { getLibraryState, listImported, listScreenshots, shareImages } from '@engine';
 import { migrate } from '@/db/migrations';
 import type { Database } from '@/db/types';
 import { listMemberships } from '@/features/collections/groups';
@@ -43,6 +43,7 @@ beforeEach(async () => {
   close = opened.close;
   await migrate(mockDatabase);
   jest.mocked(getLibraryState).mockResolvedValue('one');
+  jest.mocked(listImported).mockResolvedValue('[]');
   jest.mocked(listScreenshots).mockResolvedValue({
     items: JSON.stringify([
       ['1', november, 1, 1080, 2400, 10, ''],
@@ -126,6 +127,28 @@ it('points to the settings when the system will not ask again', async () => {
   await refreshLibrary();
   await render(<LibraryScreen />);
   expect(screen.getByRole('button', { name: 'Open settings' })).toBeOnTheScreen();
+});
+
+it('shows images from other apps without access to photos', async () => {
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
+  jest.mocked(listImported).mockResolvedValue(JSON.stringify([['imported://a.png', december, 5]]));
+  await refreshLibrary();
+  await refreshLibrary();
+  await render(<LibraryScreen />);
+  expect(screen.getAllByTestId('screenshot-tile')).toHaveLength(3);
+
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(false, 'none', false));
+  await act(() => refreshLibrary());
+  expect(screen.getByText('Photo access is off')).toBeOnTheScreen();
+  expect(screen.getAllByTestId('screenshot-tile')).toHaveLength(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Select all' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+  await waitFor(() => expect(shareImages).toHaveBeenCalledWith(['imported://a.png']));
+
+  jest.mocked(listImported).mockResolvedValue('[]');
+  await act(() => refreshLibrary());
+  expect(screen.queryByTestId('screenshot-tile')).toBeNull();
 });
 
 it('says so when the library cannot be updated, and recovers', async () => {

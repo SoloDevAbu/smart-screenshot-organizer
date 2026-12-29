@@ -8,6 +8,7 @@ import { Card } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import type { Reader, ScreenshotRow } from '@/db/types';
 import { reloadLibrary } from '@/features/library/library-store';
+import { shareScreenshots } from '@/features/selection/share';
 
 import { FilingSheet } from './group-sheets';
 import { listMemberships, setFavorite, type GroupKind } from './groups';
@@ -40,6 +41,13 @@ export function FilingCard({ row }: { row: Pick<ScreenshotRow, 'id' | 'is_favori
       Alert.alert('This could not be saved', 'Check that your phone has free storage.');
     }
   };
+  const share = async () => {
+    try {
+      await shareScreenshots(await getDatabase(), ids);
+    } catch {
+      Alert.alert('This could not be shared', 'Please try again.');
+    }
+  };
   return (
     <Card title="Organize">
       <View className="flex-row flex-wrap gap-2">
@@ -59,9 +67,10 @@ export function FilingCard({ row }: { row: Pick<ScreenshotRow, 'id' | 'is_favori
           />
         ))}
       </View>
-      <View className="flex-row gap-6">
+      <View className="flex-row flex-wrap gap-x-6">
         <LinkButton label="Add to collection" onPress={() => setOpen('collection')} />
         <LinkButton label="Add tag" onPress={() => setOpen('tag')} />
+        <LinkButton label="Share" onPress={() => void share()} />
       </View>
       {open === null ? null : <FilingSheet kind={open} ids={ids} onClose={() => setOpen(null)} />}
     </Card>

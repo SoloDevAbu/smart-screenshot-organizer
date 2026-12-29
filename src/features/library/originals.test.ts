@@ -3,13 +3,13 @@ import { Asset } from 'expo-media-library';
 
 import { Alert, Platform } from 'react-native';
 
-import { findExisting } from '@engine';
+import { deleteImported, findExisting, listImported } from '@engine';
 import { migrate } from '@/db/migrations';
 import { countScreenshots } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 import { openTestDatabase } from '@/test/node-database';
 
-import { deleteScreenshots } from './originals';
+import { deleteScreenshots, findLeft } from './originals';
 
 jest.mock('expo-media-library', () => ({
   Asset: Object.assign(
@@ -100,4 +100,36 @@ it('asks by itself on Android 10 and older, where the system does not', async ()
   expect(Alert.alert).toHaveBeenCalledTimes(2);
   expect(Asset.delete).toHaveBeenCalledTimes(1);
   replaced.restore();
+});
+
+it('deletes shared-in images after its own question, and photos after that of the system', async () => {
+  await db.write((tx) =>
+    tx.execAsync(`INSERT INTO screenshots (id, uri, taken_at) VALUES (3, 'imported://a.png', 3)`),
+  );
+  const mixed = [...rows, { id: 3, asset_id: null, uri: 'imported://a.png' }];
+  jest
+    .mocked(Alert.alert)
+    .mockImplementation((_title, _text, buttons) => buttons?.[1]?.onPress?.());
+
+  jest.mocked(findExisting).mockResolvedValue(['10', '20']);
+  jest.mocked(Asset.delete).mockRejectedValueOnce(new Error("didn't grant write permission"));
+  expect(await deleteScreenshots(db, mixed)).toBe(false);
+  expect(deleteImported).not.toHaveBeenCalled();
+  expect(await countScreenshots(db)).toBe(3);
+
+  jest.mocked(findExisting).mockResolvedValue([]);
+  expect(await deleteScreenshots(db, mixed)).toBe(true);
+  expect(deleteImported).toHaveBeenCalledWith(['imported://a.png']);
+  expect(await countScreenshots(db)).toBe(0);
+});
+
+it('tells which images are left, wherever they are', async () => {
+  jest.mocked(findExisting).mockResolvedValue(['20']);
+  jest.mocked(listImported).mockResolvedValue('[["imported://a.png",1,1]]');
+  const shared = ['a', 'b'].map((name, id) => ({
+    id,
+    asset_id: null,
+    uri: `imported://${name}.png`,
+  }));
+  expect(await findLeft([...rows, ...shared])).toEqual([rows[1], shared[0]]);
 });

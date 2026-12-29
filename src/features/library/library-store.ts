@@ -2,10 +2,11 @@ import { addListener } from 'expo-media-library';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
-import { getLibraryState, listScreenshots as listOnPhone } from '@engine';
+import { getLibraryState, listImported, listScreenshots as listOnPhone } from '@engine';
 import { getDatabase } from '@/db/database';
+import { syncImported } from '@/db/imported-sync';
 import { syncLibrary } from '@/db/library-sync';
-import { listScreenshots, type ScreenshotListItem } from '@/db/screenshots';
+import { listScreenshots, type ScreenshotListItem, type Shown } from '@/db/screenshots';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Database } from '@/db/types';
 import { indexNewScreenshots } from '@/features/indexing/catch-up';
@@ -35,16 +36,22 @@ export const useLibrary = create<Library>(() => ({
   hasFailed: false,
 }));
 
+export const canSeePhotos = (access: PhotoAccess | null) => access !== 'ask' && access !== 'off';
+
+/** What the library shows with the present access to photos. */
+export const getShown = (): Shown =>
+  canSeePhotos(useLibrary.getState().access) ? 'all' : 'imported';
+
 /** Loads again as many as are shown now, so that the scroll position stays valid. */
 export async function reloadLibrary(db: Database): Promise<void> {
   const limit = Math.max(PAGE, useLibrary.getState().items.length);
-  useLibrary.setState({ items: await listScreenshots(db, limit) });
+  useLibrary.setState({ items: await listScreenshots(db, limit, undefined, getShown()) });
 }
 
 export const loadMore = coalesce(async () => {
   const last = useLibrary.getState().items.at(-1);
   if (!last) return;
-  const next = await listScreenshots(await getDatabase(), PAGE, last);
+  const next = await listScreenshots(await getDatabase(), PAGE, last, getShown());
   useLibrary.setState(({ items }) =>
     // A reload in between has changed what comes next. Scrolling asks again.
     next.length > 0 && items.at(-1) === last ? { items: [...items, ...next] } : {},
@@ -72,23 +79,43 @@ async function sync(db: Database, access: PhotoAccess): Promise<boolean> {
 
 let isListening = false;
 
+/** Takes over images from other apps. This works without access to photos. */
+async function receiveImported(db: Database): Promise<void> {
+  const { added, removed } = await syncImported(db, await listImported());
+  if (added + removed > 0) await reloadLibrary(db);
+  if (added > 0) indexNewScreenshots(db).catch(() => undefined);
+}
+
 /** Brings the library up to date with the phone. Cheap when nothing changed, so call it freely. */
 export const refreshLibrary = coalesce(async () => {
   try {
     const access = await getPhotoAccess();
-    if (access === 'ask' || access === 'off') {
-      useLibrary.setState({ access, items: [], isReady: true, hasFailed: false });
+    const db = await getDatabase();
+    const before = useLibrary.getState();
+    const isSameView =
+      before.access !== null && canSeePhotos(before.access) === canSeePhotos(access);
+    // Together with the access, so that the screen never shows photos it may not see any more.
+    const items =
+      isSameView && before.items.length > 0
+        ? before.items
+        : await listScreenshots(db, PAGE, undefined, canSeePhotos(access) ? 'all' : 'imported');
+    useLibrary.setState({ access, items });
+    // A problem with these must not keep the photos away. It is reported at the end.
+    const problem = await receiveImported(db).then(
+      () => null,
+      (error: unknown) => ({ error }),
+    );
+    if (!canSeePhotos(access)) {
+      if (problem) throw problem.error;
+      useLibrary.setState({ isReady: true, hasFailed: false });
       return;
     }
-    const db = await getDatabase();
-    if (useLibrary.getState().items.length === 0) await reloadLibrary(db);
-    useLibrary.setState({ access });
     if (!isListening) {
       isListening = true;
       addListener(() => void refreshLibrary());
     }
     const needsIndexing = await sync(db, access);
-    useLibrary.setState({ isReady: true, hasFailed: false });
+    useLibrary.setState({ isReady: true, hasFailed: problem !== null });
     // Not awaited: reading can take long. The next start continues after a problem.
     if (needsIndexing) indexNewScreenshots(db).catch(() => undefined);
   } catch {

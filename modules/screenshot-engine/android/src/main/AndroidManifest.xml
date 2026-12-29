@@ -1,1 +1,26 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Behind this app's name in the share menu of other apps. -->
+    <activity
+      android:name=".ReceiveActivity"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+      </intent-filter>
+    </activity>
+    <!-- Lets the app show received images like photos, and share them again. Other apps can only
+         read what a person shares with them. -->
+    <provider
+      android:name=".ImportedImagesProvider"
+      android:authorities="${applicationId}.imported"
+      android:exported="false"
+      android:grantUriPermissions="true" />
+  </application>
+</manifest>

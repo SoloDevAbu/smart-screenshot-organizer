@@ -1,10 +1,12 @@
-import { Asset } from 'expo-media-library';
-
-import { findExisting } from '@engine';
 import { getScreenshot } from '@/db/screenshots';
 import { ScreenshotStatus, type Database, type ScreenshotRow } from '@/db/types';
 import { reloadLibrary } from '@/features/library/library-store';
-import { deleteScreenshots, getOriginalUri } from '@/features/library/originals';
+import {
+  deleteScreenshots,
+  findLeft,
+  getFilename,
+  getOriginalUri,
+} from '@/features/library/originals';
 import { addToVault, getVaultStatus, lockVault, undoAdd, unlockVault, VaultError } from '@vault';
 
 import { errorCode } from './vault-store';
@@ -22,9 +24,9 @@ const UNSURE =
   'The vault has a copy, but this screenshot may not be completely removed. Please check your library.';
 
 /** Finishes the move if the photo is gone. Resolves with false if it is still there. */
-async function forgetIfGone(db: Database, { id, asset_id }: Original): Promise<boolean> {
-  if (asset_id === null || (await findExisting([asset_id])).includes(asset_id)) return false;
-  await db.write((tx) => tx.runAsync('DELETE FROM screenshots WHERE id = ?', [id]));
+async function forgetIfGone(db: Database, row: Original): Promise<boolean> {
+  if ((await findLeft([row])).length > 0) return false;
+  await db.write((tx) => tx.runAsync('DELETE FROM screenshots WHERE id = ?', [row.id]));
   await reloadLibrary(db).catch(() => undefined);
   return true;
 }
@@ -39,7 +41,7 @@ export async function moveToVault(db: Database, row: Original): Promise<MoveResu
   let copy: string;
   try {
     if (!isOpen) await unlockVault('Move this screenshot to your private vault');
-    const name = await new Asset(row.uri).getFilename();
+    const name = await getFilename(row);
     copy = await addToVault(await getOriginalUri(row), name, row.taken_at);
   } catch (error) {
     const code = errorCode(error);
