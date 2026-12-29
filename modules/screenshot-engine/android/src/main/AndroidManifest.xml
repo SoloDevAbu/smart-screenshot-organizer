@@ -1,1 +1,10 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <application>
+    <!-- ML Kit's way of sending usage numbers to Google. Android blocks that anyway, because the app
+      has no internet permission. Without this service nothing is collected or scheduled either. -->
+    <service
+      android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+      tools:node="remove" />
+  </application>
+</manifest>
