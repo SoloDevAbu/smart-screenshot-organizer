@@ -29,20 +29,32 @@ jobs:
           s = open('scripts/ci/e2e-ios.sh').read()
           start = s.index('step "Running the flows"')
           s = s[:start] + r'''
-          for i in $(seq 10); do
-            step "Round $i"
-            limit 900 maestro --device "$device" test --no-ansi --debug-output "$RESULTS/m$i" .maestro/smoke.yaml && continue
-            pid=$(pgrep -x ScreenshotOrganizer | head -1) || true
-            uptime; vm_stat | head -6
-            [ -n "$pid" ] || { step "App not running"; continue; }
-            ps -o pid,%cpu,time,rss -p "$pid"
-            sample "$pid" 3 -mayDie 2> /dev/null | grep -vE '^$' | head -220
-            sleep 120
-            step "Two minutes later"; ps -o pid,%cpu,time,rss -p "$pid"
-            xcrun simctl io "$device" screenshot "$RESULTS/later-$i.png"
-            log_images
-            exit 1
+          id=com.solodevabu.screenshotorganizer
+          xcrun simctl spawn "$device" log stream --level default --predicate 'process == "ScreenshotOrganizer" AND subsystem == "com.apple.TextRecognition"' > "$RESULTS/tr.txt" 2>&1 &
+          hangs=0
+          for i in $(seq 60); do
+            xcrun simctl terminate "$device" $id 2> /dev/null || true
+            xcrun simctl uninstall "$device" $id
+            xcrun simctl install "$device" "$app"
+            xcrun simctl privacy "$device" grant photos $id
+            pid=$(xcrun simctl launch "$device" $id | sed 's/.*: //')
+            began=$SECONDS; ok=
+            while [ $((SECONDS - began)) -lt 60 ]; do
+              if grep -q "ScreenshotOrganizer\[$pid:.*results(for" "$RESULTS/tr.txt"; then ok=1; break; fi
+              sleep 1
+            done
+            step "Round $i pid $pid ${ok:-STUCK} after $((SECONDS - began)) s, load $(sysctl -n vm.loadavg)"
+            [ -z "$ok" ] || continue
+            hangs=$((hangs + 1))
+            tail -2 "$RESULTS/tr.txt" | cut -c1-200
+            ps -o pid,%cpu,time,rss -p "$pid" || true
+            sample "$pid" 2 -mayDie -file "$RESULTS/sample-$i.txt" > /dev/null 2>&1 || true
+            awk '/^Total number/ {exit} NR <= 700 {print substr($0, 1, 230)}' "$RESULTS/sample-$i.txt" || true
+            sleep 60
+            grep -c "ScreenshotOrganizer\[$pid:.*results(for" "$RESULTS/tr.txt" || step "Still stuck a minute later"
+            [ $hangs -lt 3 ] || break
           done
+          step "Hangs: $hangs"
           '''.replace('\n          ', '\n')
           open('scripts/ci/e2e-ios.sh', 'w').write(s)
           P
