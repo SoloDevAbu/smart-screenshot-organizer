@@ -7,6 +7,7 @@ name: A screenshot moves into the vault and leaves the photo library
     visible: { id: screenshot-tile }
     timeout: 60000
 
+# The simulator can need over a minute to notice the face, so prompts get 90 seconds.
 # Without a vault, the button leads to its setup.
 - tapOn: { id: screenshot-tile, index: 0 }
 - scrollUntilVisible:
@@ -25,7 +26,7 @@ name: A screenshot moves into the vault and leaves the photo library
 - runFlow: ../steps/authenticate.yaml
 - extendedWaitUntil:
     visible: { id: recovery-code }
-    timeout: 30000
+    timeout: 90000
 # The Android script needs the code afterwards, and reads it from this line in the log.
 - copyTextFrom: { id: recovery-code }
 - evalScript: ${console.log('Recovery code ' + maestro.copiedText)}
@@ -37,7 +38,7 @@ name: A screenshot moves into the vault and leaves the photo library
 - runFlow: ../steps/authenticate.yaml
 - extendedWaitUntil:
     visible: Allow|Delete
-    timeout: 30000
+    timeout: 90000
 - tapOn: Allow|Delete
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
@@ -48,7 +49,7 @@ name: A screenshot moves into the vault and leaves the photo library
 - runFlow: ../steps/authenticate.yaml
 - extendedWaitUntil:
     visible: { id: vault-item }
-    timeout: 30000
+    timeout: 90000
 
 # Android gives no screenshots of the vault.
 - tapOn: { id: vault-item }

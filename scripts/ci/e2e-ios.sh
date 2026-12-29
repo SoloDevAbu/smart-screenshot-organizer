@@ -32,9 +32,13 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT=360000
 # The vault needs Face ID: switch it on, and show the simulator a matching face every 2 seconds.
 xcrun simctl spawn "$device" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+# Each try has a limit, because a busy Mac once left Face ID waiting for 75 seconds.
 while sleep 2; do
-  xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit_Sim.pearl.match || true
-done > /dev/null 2>&1 &
+  started=$SECONDS
+  limit 10 xcrun simctl spawn "$device" notifyutil -p com.apple.BiometricKit_Sim.pearl.match \
+    > /dev/null 2>&1 || true
+  [ $((SECONDS - started)) -lt 5 ] || step "Showing a face took $((SECONDS - started)) s"
+done > "$RESULTS/slow-faces.txt" 2>&1 &
 face_pid=$!
 trap 'kill $face_pid 2> /dev/null || true' EXIT
 step "Running the flows"
@@ -49,6 +53,7 @@ run_with_driver() {
 }
 { run_with_driver .maestro && run_with_driver .maestro/last/move-to-vault.yaml; } || {
   step "Failed"
+  cat "$RESULTS/slow-faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   log_images
   find "$RESULTS/maestro" -name maestro.log -exec tail -40 {} +
