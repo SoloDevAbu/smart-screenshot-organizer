@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
 import { LinkButton } from '@/components/link-button';
 import { Sheet } from '@/components/sheet';
+import { LiveText } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { filterAvailable, listOriginals } from '@/db/screenshots';
 import { CATEGORIES, type Category, type Database } from '@/db/types';
@@ -144,13 +145,9 @@ export function SelectionBar({
     >
       <View className="flex-row items-center justify-between gap-4 px-5">
         <LinkButton label="Cancel" disabled={isBusy} onPress={stop} />
-        <Text
-          testID="selection-count"
-          accessibilityLiveRegion="polite"
-          className="shrink text-base font-semibold text-ink dark:text-ink-dark"
-        >
+        <LiveText testID="selection-count" className="shrink font-semibold">
           {ids.length === 0 ? 'Select screenshots' : `${count} selected`}
-        </Text>
+        </LiveText>
         <LinkButton label="Select all" disabled={isBusy} onPress={() => void selectAll()} />
       </View>
       {isBusy ? (

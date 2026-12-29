@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeImage } from '@engine';
 import { Chip, ChipRow } from '@/components/chip';
 import { LinkButton } from '@/components/link-button';
-import { Body, Card, PAGE_END } from '@/components/ui';
+import { Body, Card, PAGE_END, Title } from '@/components/ui';
 import type { Reader } from '@/db/types';
 import { VaultCard } from '@/features/vault/vault-card';
 
@@ -111,13 +111,8 @@ export function CollectionsScreen() {
         }}
         ListHeaderComponent={
           <View className="gap-4 pb-3">
-            <View className="flex-row items-center justify-between px-5">
-              <Text
-                accessibilityRole="header"
-                className="text-3xl font-bold text-ink dark:text-ink-dark"
-              >
-                Collections
-              </Text>
+            <View className="flex-row flex-wrap items-center justify-between gap-x-4 px-5">
+              <Title>Collections</Title>
               <LinkButton
                 testID="new-collection"
                 label="New collection"

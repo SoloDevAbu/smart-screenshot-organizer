@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { Sheet } from '@/components/sheet';
-import { Body, Button } from '@/components/ui';
+import { Body, Button, LiveText } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import type { Database, Reader } from '@/db/types';
 
@@ -48,15 +48,7 @@ function useChange() {
 
 function ErrorText({ children }: { children: string | null }) {
   if (children === null) return null;
-  return (
-    <Text
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      className="text-base text-red-700 dark:text-red-300"
-    >
-      {children}
-    </Text>
-  );
+  return <LiveText isError>{children}</LiveText>;
 }
 
 function NameField({
@@ -77,7 +69,6 @@ function NameField({
       testID="group-name"
       accessibilityLabel={label}
       placeholder={label}
-      placeholderClassName="text-muted dark:text-muted-dark"
       value={value}
       onChangeText={onChange}
       onSubmitEditing={onSubmit}
@@ -85,7 +76,7 @@ function NameField({
       submitBehavior="submit"
       returnKeyType="done"
       maxLength={MAX_NAME_LENGTH}
-      className="min-h-12 flex-1 rounded-xl bg-card px-4 text-base text-ink dark:bg-card-dark dark:text-ink-dark"
+      className="min-h-12 flex-1 rounded-xl bg-card px-4 text-base text-ink dark:bg-card-dark dark:text-ink-dark placeholder:text-muted dark:placeholder:text-muted-dark"
     />
   );
 }
