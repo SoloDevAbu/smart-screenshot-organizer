@@ -143,7 +143,7 @@ export function SelectionBar({
         paddingRight: insets.right,
       }}
     >
-      <View className="flex-row items-center justify-between gap-4 px-5">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-4 px-5">
         <LinkButton label="Cancel" disabled={isBusy} onPress={stop} />
         <LiveText testID="selection-count" className="shrink font-semibold">
           {ids.length === 0 ? 'Select screenshots' : `${count} selected`}

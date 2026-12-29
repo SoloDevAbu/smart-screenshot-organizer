@@ -6,6 +6,7 @@ import {
   Alert,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   useWindowDimensions,
   View,
@@ -130,7 +131,7 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
   const { section, total } = review;
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [choice, setChoice] = useState<Choice>({ review, selected: review.preselected });
   // Extra copies that the person wants to keep after all. They stay so in every later list.
   const [spared, setSpared] = useState<ReadonlySet<number>>(new Set());
@@ -270,9 +271,13 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
           paddingBottom: 16,
         }}
       />
-      <View
-        className="gap-2 border-t border-card px-5 pt-3 dark:border-card-dark"
-        style={{ paddingBottom: insets.bottom + 12 }}
+      <ScrollView
+        // With very large text, this would otherwise leave no room for the screenshots.
+        style={{ maxHeight: height / 2 }}
+        className="grow-0 border-t border-card dark:border-card-dark"
+        contentContainerClassName="gap-2 px-5 pt-3"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
+        alwaysBounceVertical={false}
       >
         {problem ? <LiveText isError>{problem}</LiveText> : null}
         {chosen.length > 0 ? (
@@ -294,7 +299,7 @@ function ReviewList({ review, reload }: { review: Review; reload: () => Promise<
         ) : (
           <Body>Nothing selected.</Body>
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }

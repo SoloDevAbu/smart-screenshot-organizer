@@ -39,7 +39,28 @@ name: Pictures of the screens with the largest text
 - tapOn: Settings
 - assertVisible: Everything stays on this phone
 - takeScreenshot: large-text-settings
+- scrollUntilVisible:
+    element: { id: open-storage }
+    # Otherwise the button can still be behind the tab bar.
+    centerElement: true
+    timeout: 60000
+- tapOn: { id: open-storage }
+- extendedWaitUntil:
+    visible: { id: storage-total }
+    timeout: 20000
+- takeScreenshot: large-text-storage
+- scrollUntilVisible:
+    element: Space by category
+    timeout: 60000
+- takeScreenshot: large-text-storage-charts
+- tapOn: Back
 - tapOn: Library
+- longPressOn: { id: screenshot-tile, index: 0 }
+- extendedWaitUntil:
+    visible: 1 selected
+    timeout: 20000
+- takeScreenshot: large-text-selecting
+- tapOn: Cancel
 - tapOn: { id: screenshot-tile, index: 0 }
 - extendedWaitUntil:
     visible: { id: screenshot-preview }
