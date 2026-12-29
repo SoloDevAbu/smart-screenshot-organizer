@@ -23,6 +23,15 @@ const PERIOD_LABELS: Record<Period, string> = {
   year: 'This year',
 };
 
+// TEMPORARY EXPERIMENT, never merged.
+const isControlled = Math.random() < 0.5;
+const startedAt = Date.now();
+const note = (kind: string, count: number, text: string) =>
+  // eslint-disable-next-line no-console
+  console.error(
+    `TYPED ${startedAt} ${isControlled ? 'controlled' : 'own'} ${Date.now() - startedAt} ${kind} ${count} [${text}]`,
+  );
+
 function SearchField() {
   const text = useSearch((state) => state.request.text);
   const update = useSearch((state) => state.update);
@@ -31,7 +40,9 @@ function SearchField() {
       <TextInput
         testID="search-field"
         accessibilityLabel="Search screenshots"
-        value={text}
+        {...(isControlled ? { value: text } : null)}
+        onKeyPress={(event) => note('key', 0, event.nativeEvent.key)}
+        onChange={(event) => note('text', event.nativeEvent.eventCount, event.nativeEvent.text)}
         onChangeText={(value) => update({ text: value })}
         placeholder="Words, dates, categories or tags"
         placeholderClassName="text-muted dark:text-muted-dark"
