@@ -65,11 +65,14 @@ run_last_flow recover-vault -e "CODE=$code"
 
 # A reminder must survive a restart and a change of time zone. The flow leaves one for next week.
 adb shell locksettings clear --old 1379
+# So that Android delivers to the minute, which also keeps this test short.
+adb shell appops set "$APP_ID" SCHEDULE_EXACT_ALARM allow
 run_last_flow reminders
 fire_at=$(adb shell cat "/data/data/$APP_ID/files/reminders.json" |
   jq '[.[] | select(.isShown | not)][0].fireAt / 1000 | floor')
+# Starting as new may have reset this permission. Android saves it only now and then, and the restart
+# below would lose it.
 adb shell appops set "$APP_ID" SCHEDULE_EXACT_ALARM allow
-# Android saves this only now and then, and the restart below would lose it.
 adb shell appops write-settings
 adb shell cmd alarm set-timezone Pacific/Auckland
 # Restarts everything above the kernel. Android forgets all alarms, as in a normal restart.

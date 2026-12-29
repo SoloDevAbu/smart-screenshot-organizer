@@ -31,7 +31,7 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - retry:
     maxRetries: 2
     commands:
-      - evalScript: ${var d = new Date(Date.now() + 100000); output.at = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+      - evalScript: ${output.due = Math.floor((Date.now() + 100000) / 60000) * 60000; output.at = new Date(output.due - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
       - openLink: screenshotorganizer://reminder/1?at=${output.at}
       - runFlow:
           when: { platform: iOS }
@@ -50,7 +50,7 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - killApp
 
 # Not waiting inside the list of notifications, which does not always update on its own.
-- evalScript: ${var end = Date.now() + 100000; while (Date.now() < end) {}}
+- evalScript: ${while (Date.now() < output.due + 3000) {}}
 # The swipe misses when the notification pops up at that moment. Home closes the list again.
 - repeat:
     times: 5
