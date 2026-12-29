@@ -21,7 +21,18 @@ name: Images go out to other apps and come in from them
 - extendedWaitUntil:
     visible: Screenshot Organizer
     timeout: 60000
-- tapOn: Screenshot Organizer
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: Screenshot Organizer
+# Here the test driver sees the app, but places it relative to the sheet instead of the screen. So
+# this taps where the second app in the sheet is, after Reminders.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { point: '39%,73%' }
+      - waitForAnimationToEnd: { timeout: 2000 }
+      - takeScreenshot: share-extension
 # The received image is one more. The app notices it by itself when it is in front again.
 - extendedWaitUntil:
     visible: { id: screenshot-tile }
