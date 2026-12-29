@@ -40,7 +40,7 @@ jobs:
             pid=$(xcrun simctl launch "$device" $id | sed 's/.*: //')
             began=$SECONDS; ok=
             while [ $((SECONDS - began)) -lt 60 ]; do
-              if grep -q "ScreenshotOrganizer\[$pid:.*results(for" "$RESULTS/tr.txt"; then ok=1; break; fi
+              if grep -qE " $pid +[0-9]+ +ScreenshotOrganizer: .*results\(for" "$RESULTS/tr.txt"; then ok=1; break; fi
               sleep 1
             done
             step "Round $i pid $pid ${ok:-STUCK} after $((SECONDS - began)) s, load $(sysctl -n vm.loadavg)"
@@ -51,7 +51,7 @@ jobs:
             sample "$pid" 2 -mayDie -file "$RESULTS/sample-$i.txt" > /dev/null 2>&1 || true
             awk '/^Total number/ {exit} NR <= 700 {print substr($0, 1, 230)}' "$RESULTS/sample-$i.txt" || true
             sleep 60
-            grep -c "ScreenshotOrganizer\[$pid:.*results(for" "$RESULTS/tr.txt" || step "Still stuck a minute later"
+            grep -cE " $pid +[0-9]+ +ScreenshotOrganizer: .*results\(for" "$RESULTS/tr.txt" || step "Still stuck a minute later"
             [ $hangs -lt 3 ] || break
           done
           step "Hangs: $hangs"
