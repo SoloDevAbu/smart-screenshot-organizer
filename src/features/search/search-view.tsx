@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { AppState, Pressable, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
@@ -28,6 +28,7 @@ function SearchField() {
   const update = useSearch((state) => state.update);
   return (
     <View className="mx-5 flex-row items-center rounded-xl bg-card dark:bg-card-dark">
+      {/* text-base also sets a line height, and iOS then draws large text at the lower edge. */}
       <TextInput
         testID="search-field"
         accessibilityLabel="Search screenshots"
@@ -38,7 +39,7 @@ function SearchField() {
         autoCorrect={false}
         returnKeyType="search"
         maxLength={200}
-        className="placeholder:text-muted dark:placeholder:text-muted-dark min-h-12 flex-1 px-4 text-base text-ink dark:text-ink-dark"
+        className="placeholder:text-muted dark:placeholder:text-muted-dark min-h-12 flex-1 px-4 text-[16px] text-ink dark:text-ink-dark"
       />
       {text ? (
         <Pressable
@@ -122,6 +123,8 @@ function Start() {
   const counts = useSearch((state) => state.counts);
   const update = useSearch((state) => state.update);
   const categories = useUsedCategories();
+  // Two columns would break the names in the middle of a word when the phone's text is very large.
+  const tileWidth = useWindowDimensions().fontScale > 1.5 ? 'min-w-full' : 'min-w-[45%]';
   return (
     <View className="gap-3 px-5">
       {categories.length === 0 ? null : (
@@ -133,7 +136,7 @@ function Start() {
               accessibilityRole="button"
               accessibilityLabel={`${CATEGORY_LABELS[category]}, ${counts[category] ?? 0} screenshots`}
               onPress={() => update({ category })}
-              className="min-w-[45%] flex-1 rounded-2xl bg-card p-4 active:opacity-80 dark:bg-card-dark"
+              className={`${tileWidth} flex-1 rounded-2xl bg-card p-4 active:opacity-80 dark:bg-card-dark`}
             >
               <Text className="text-base font-semibold text-ink dark:text-ink-dark">
                 {CATEGORY_LABELS[category]}

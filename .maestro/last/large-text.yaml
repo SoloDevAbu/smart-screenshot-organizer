@@ -15,6 +15,13 @@ name: Pictures of the screens with the largest text
 - tapOn: Search
 - assertVisible: { id: search-field }
 - takeScreenshot: large-text-search
+- tapOn: { id: search-field }
+- runFlow: { file: ../steps/type-search.yaml, env: { WORDS: trip } }
+- extendedWaitUntil:
+    visible: { id: search-summary }
+    timeout: 20000
+- takeScreenshot: large-text-typed
+- pressKey: Enter
 - tapOn: Collections
 - scrollUntilVisible:
     element: Open the vault
