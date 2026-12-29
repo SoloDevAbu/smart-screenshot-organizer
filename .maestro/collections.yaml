@@ -58,8 +58,9 @@ name: Several screenshots go into a collection and get a tag
     visible: { id: screenshot-preview }
     timeout: 20000
 - scrollUntilVisible:
+    element: Trips
+    timeout: 60000
+- scrollUntilVisible:
     element: Add tag
     timeout: 60000
-- scroll
-- assertVisible: Trips
 - takeScreenshot: collections-detail
