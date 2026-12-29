@@ -25,7 +25,7 @@ FIND IT FAST
 USE WHAT IS IN IT
 • Copy the text of any screenshot
 • See the links, phone numbers, email addresses, dates, prices and addresses found in it
-• Open a link, call a number, write an email or add an event to your calendar
+• Open a link, call or message a number, write an email, see an address on the map or add an event to your calendar
 • Set a reminder for a screenshot
 
 KEEP ORDER

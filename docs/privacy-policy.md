@@ -26,11 +26,11 @@ ask for it.
 
 ## What leaves your phone
 
-Nothing, unless you send it yourself. For example, you can copy text into another app, share or export screenshots, or save an
-encrypted backup of the vault in a place you choose. You can also open a link, call a number, write an
-email or add an event to your calendar from what a screenshot says. The app then hands only that detail
-to the app you use for it, and never reads your calendar, contacts or messages. What happens to it
-there depends on that app or place.
+Nothing, unless you send it yourself. For example, you can copy text into another app, share or export
+screenshots, or save an encrypted backup of the vault in a place you choose. You can also open a link,
+call or message a number, write an email, look up an address on the map or add an event to your calendar
+from what a screenshot says. The app then hands only that detail to the app that your phone opens, and
+never reads your calendar, contacts or messages. What happens to it there depends on that app or place.
 
 - **On Android**, the app does not have permission to use the internet, so Android itself prevents it
   from sending anything. The app contains Google's ML Kit to read text. ML Kit can normally report
@@ -59,8 +59,8 @@ storage.
 
 ## Permissions you control
 
-You can take back access to photos, or limit it to some photos, at any time in your phone's settings. The same goes for notifications.
-The app keeps working with what you allow.
+You can take back access to photos, or limit it to some photos, at any time in your phone's settings.
+There you can also turn off notifications. The app keeps working with what you allow.
 
 ## Children
 
