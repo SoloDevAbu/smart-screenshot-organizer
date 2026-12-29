@@ -68,6 +68,8 @@ query "
   UPDATE screenshots SET status = 1, phash = 'skipped', text = 'Payment successful ' ||
     COALESCE((SELECT text FROM screenshots WHERE text <> '' LIMIT 1), '') || ' ' || id
     WHERE status = 0 AND id NOT IN (SELECT id FROM screenshots WHERE status = 0 ORDER BY id LIMIT $LEFT);"
+# The app then makes a new queue from the database.
+rm -f "$folder/Library/Application Support/screenshot-engine/pending"*
 xcrun simctl launch "$device" "$APP_ID" > /dev/null
 wait_for $TOTAL 1200
 echo "Peak memory while indexing: $peak MB"
