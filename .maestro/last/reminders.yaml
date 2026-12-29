@@ -57,9 +57,17 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - extendedWaitUntil:
     visible: { id: screenshot-preview }
     timeout: 60000
-- scrollUntilVisible:
-    element: { id: reminder-due }
-    timeout: 60000
+# Slow drags. Right after a start, a normal scroll sometimes runs past the reminder to the end.
+- evalScript: ${output.drags = 0}
+- repeat:
+    times: 10
+    while:
+      notVisible: { id: reminder-due }
+    commands:
+      - swipe: { start: '50%,65%', end: '50%,40%', duration: 1500 }
+      - evalScript: ${output.drags += 1}
+      - takeScreenshot: reminder-drag-${output.drags}
+- assertVisible: { id: reminder-due }
 - takeScreenshot: reminder-due
 # Next to its own screenshot the app also has the way back.
 - runFlow:
