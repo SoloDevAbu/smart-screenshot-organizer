@@ -51,14 +51,13 @@ export function RecoveryCodeForm({
         testID="recovery-code-input"
         accessibilityLabel="Recovery code"
         placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-        placeholderClassName="text-muted dark:text-muted-dark"
         value={code}
         onChangeText={setCode}
         autoCapitalize="characters"
         autoComplete="off"
         autoCorrect={false}
         multiline
-        className="min-h-12 rounded-xl border border-muted p-3 text-lg text-ink dark:border-muted-dark dark:text-ink-dark"
+        className="placeholder:text-muted dark:placeholder:text-muted-dark min-h-12 rounded-xl border border-muted p-3 text-lg text-ink dark:border-muted-dark dark:text-ink-dark"
       />
       <Body>
         {size === CODE_SIZE ? 'All characters entered.' : `${size} of ${CODE_SIZE} characters`}

@@ -34,12 +34,11 @@ function SearchField() {
         value={text}
         onChangeText={(value) => update({ text: value })}
         placeholder="Words, dates, categories or tags"
-        placeholderClassName="text-muted dark:text-muted-dark"
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
         maxLength={200}
-        className="min-h-12 flex-1 px-4 text-base text-ink dark:text-ink-dark"
+        className="placeholder:text-muted dark:placeholder:text-muted-dark min-h-12 flex-1 px-4 text-base text-ink dark:text-ink-dark"
       />
       {text ? (
         <Pressable

@@ -124,8 +124,7 @@ it.each([
     <TextInput
       key="1"
       placeholder="Words"
-      placeholderClassName="text-muted dark:text-muted-dark"
-      className="min-h-12 text-ink dark:text-ink-dark"
+      className="min-h-12 text-ink placeholder:text-muted dark:text-ink-dark dark:placeholder:text-muted-dark"
     />,
     'needs an accessibilityLabel',
   ],

@@ -84,9 +84,12 @@ export function LiveText({
   className?: string;
   testID?: string;
 }) {
-  // Only Android has live regions.
+  // Only Android has live regions. The wait leaves out what changes again at once, for example while
+  // somebody types.
   useEffect(() => {
-    if (Platform.OS === 'ios') announce(children);
+    if (Platform.OS !== 'ios') return;
+    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(children), 700);
+    return () => clearTimeout(timer);
   }, [children]);
   return (
     <Text

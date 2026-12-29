@@ -64,7 +64,7 @@ async function learnClasses(names: string[]): Promise<void> {
     from: undefined,
   });
   root.walkRules((rule: Rule) => {
-    const name = rule.selector.slice(1).replaceAll('\\', '');
+    const [name = '', part] = rule.selector.slice(1).replaceAll('\\', '').split('::');
     const styles = classStyles.get(name);
     // Skips states such as `active:`, which last only as long as the touch.
     if (!styles) return;
@@ -72,7 +72,10 @@ async function learnClasses(names: string[]): Promise<void> {
       rule.parent?.type === 'atrule' && (rule.parent as AtRule).params.includes('dark');
     rule.walkDecls(({ prop, value }) => {
       if (!prop.startsWith('--')) {
-        styles[isDark ? 'dark' : 'light'][toCamelCase(prop)] = readValue(prop, value);
+        styles[isDark ? 'dark' : 'light'][toCamelCase(part ? `${part}-${prop}` : prop)] = readValue(
+          prop,
+          value,
+        );
       }
     });
   });
@@ -292,8 +295,9 @@ function* checkContrast(element: Element, mode: Mode): Generator<string> {
   const needed = isLarge ? 3 : 4.5;
   const colors: [string, unknown][] = [['text', style.color ?? '#000000']];
   if (isInput && element.props.placeholder) {
-    const placeholder = styleOfClasses(element.props.placeholderClassName, mode).color;
-    colors.push(['placeholder', placeholder ?? element.props.placeholderTextColor ?? '#C7C7CD']);
+    // Without a color, this is what iOS uses.
+    const { placeholderTextColor } = element.props;
+    colors.push(['placeholder', placeholderTextColor ?? style.placeholderColor ?? '#C7C7CD']);
   }
   for (const [what, value] of colors) {
     const color = readColor(value);
@@ -326,6 +330,9 @@ function* checkElement(element: Element, mode: Mode): Generator<string> {
   const { type, props } = element;
   if (isInteractive(element)) yield* checkInteractive(element, mode);
   if (type === 'TextInput') {
+    if (props.placeholderClassName !== undefined) {
+      yield 'has a placeholderClassName, which does nothing. Use `placeholder:` in className';
+    }
     if (!labelOf(element)) yield 'needs an accessibilityLabel, because its placeholder disappears';
     if (sizeOf(element, 'height', mode) < MIN_TARGET) yield `needs a height of ${MIN_TARGET}`;
   }
@@ -356,10 +363,7 @@ export async function findAccessibilityProblems(): Promise<string[]> {
   await act(() =>
     learnClasses([
       ...namesIn('bg-surface dark:bg-surface-dark'),
-      ...elements.flatMap(({ props }) => [
-        ...namesIn(props.className),
-        ...namesIn(props.placeholderClassName),
-      ]),
+      ...elements.flatMap(({ props }) => [...namesIn(props.className)]),
     ]),
   );
   const problems = new Set<string>();

@@ -51,8 +51,8 @@ visit_all() {
     name=${screen%%:*}
     open_screen "$screen"
     if [ "$name" = search-results ]; then
-      # Chooses "This year", for the filters and the summary.
-      node scripts/ci/check-screen.mjs --find 'This year' "$dump" | xargs adb shell input tap
+      # Chooses "Last 7 days", for the filters and the summary.
+      node scripts/ci/check-screen.mjs --find 'Last 7 days' "$dump" | xargs adb shell input tap
       sleep 2
     fi
     read_screen

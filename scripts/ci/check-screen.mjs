@@ -52,19 +52,19 @@ if (isSearch) {
     const place = `${node.class} ${node['resource-id']} at ${node.bounds}`;
     if (!label) problems.push(`${place} has no name`);
     // What is scrolled partly out of view is larger than it seems.
-    let frame = node.parent;
-    while (frame.parent && frame.scrollable !== 'true') frame = frame.parent;
-    const isCutOff =
-      frame.scrollable === 'true' &&
-      (node.left <= frame.left ||
-        node.top <= frame.top ||
-        node.right >= frame.right ||
-        node.bottom >= frame.bottom);
-    if (isCutOff) continue;
+    let [isWidthCut, isHeightCut] = [false, false];
+    for (let frame = node.parent; frame.parent; frame = frame.parent) {
+      if (frame.scrollable !== 'true') continue;
+      if (frame.class.includes('Horizontal')) {
+        isWidthCut ||= node.left <= frame.left || node.right >= frame.right;
+      } else {
+        isHeightCut ||= node.top <= frame.top || node.bottom >= frame.bottom;
+      }
+    }
     const [width, height] = [node.right - node.left, node.bottom - node.top].map((pixels) =>
       Math.round((pixels * 160) / Number(density)),
     );
-    if (Math.min(width, height) < MIN_TARGET) {
+    if ((!isWidthCut && width < MIN_TARGET) || (!isHeightCut && height < MIN_TARGET)) {
       problems.push(`"${label || place}" is ${width} × ${height}, and fingers need ${MIN_TARGET}`);
     }
   }
