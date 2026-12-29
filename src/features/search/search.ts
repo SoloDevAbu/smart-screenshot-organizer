@@ -45,6 +45,9 @@ function periodStart(period: Exclude<Period, 'any'>, now: Date): number {
 export const listTags = (db: Reader) =>
   db.getAllAsync<Tag>('SELECT id, name FROM tags ORDER BY name', []);
 
+/** Screenshots that were not read yet have no real category, unless the person chose one. */
+const HAS_CATEGORY = `(s.status <> ${ScreenshotStatus.Pending} OR s.category_is_manual = 1)`;
+
 const IN_TEXT = 's.id IN (SELECT rowid FROM screenshots_fts WHERE screenshots_fts MATCH ?)';
 
 /** Best text matches first, otherwise newest first. */
@@ -90,9 +93,8 @@ export async function search(
   }
   if (query.range) add('s.taken_at >= ? AND s.taken_at < ?', query.range.from, query.range.to);
   if (request.period !== 'any') add('s.taken_at >= ?', periodStart(request.period, now));
-  // Screenshots that were not read yet have no real category.
   if (request.category) {
-    add(`s.category = ? AND s.status <> ${ScreenshotStatus.Pending}`, request.category);
+    add(`s.category = ? AND ${HAS_CATEGORY}`, request.category);
   }
   if (request.tagId !== null) {
     add('s.id IN (SELECT screenshot_id FROM screenshot_tags WHERE tag_id = ?)', request.tagId);
@@ -115,8 +117,8 @@ export async function search(
 
 export async function countByCategory(db: Reader): Promise<Partial<Record<Category, number>>> {
   const rows = await db.getAllAsync<{ category: Category; n: number }>(
-    `SELECT category, COUNT(*) AS n FROM screenshots
-     WHERE is_available = 1 AND status <> ${ScreenshotStatus.Pending} GROUP BY category`,
+    `SELECT s.category, COUNT(*) AS n FROM screenshots s
+     WHERE s.is_available = 1 AND ${HAS_CATEGORY} GROUP BY s.category`,
     [],
   );
   return Object.fromEntries(rows.map((row) => [row.category, row.n]));

@@ -2,12 +2,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
+import { LinkButton } from '@/components/link-button';
 import { Body, Button, Card, Page } from '@/components/ui';
 import { getRecoveryCode } from '@vault';
 
 import { RecoveryCode } from './recovery-code';
 import { useVault } from './vault-store';
-import { LinkButton, VaultErrorText } from './vault-ui';
+import { VaultErrorText } from './vault-ui';
 
 export function VaultOptions() {
   const { isBusy, saveBackup, chooseBackup } = useVault();

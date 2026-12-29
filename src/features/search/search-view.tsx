@@ -1,19 +1,23 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AppState, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip, ChipRow } from '@/components/chip';
+import { LinkButton } from '@/components/link-button';
 import { Body, Button, Card, LiveText, Title } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { CATEGORIES } from '@/db/types';
+import { subscribeToChanges } from '@/features/collections/use-live';
 import { catchUp } from '@/features/indexing/catch-up';
 import { useIndexProgress } from '@/features/indexing/progress';
 import { useLibrary } from '@/features/library/library-store';
 import { ScreenshotGrid } from '@/features/library/screenshot-grid';
 import { CATEGORY_LABELS } from '@/features/organize/categories';
+import { SelectionBar } from '@/features/selection/selection-bar';
+import { useSelection } from '@/features/selection/use-selection';
 
-import { isEmptyRequest, PERIODS, type Period } from './search';
+import { isEmptyRequest, PERIODS, search, type Period } from './search';
 import { useSearch } from './search-store';
 
 const PERIOD_LABELS: Record<Period, string> = {
@@ -61,7 +65,7 @@ function useUsedCategories() {
   return CATEGORIES.filter((category) => counts[category] || category === chosen);
 }
 
-function Filters() {
+function Filters({ onSelect }: { onSelect: () => void }) {
   const { request, tags, update, items, understood, hasMore, answered, failed } = useSearch();
   const categories = useUsedCategories();
   const isAnswered = !isEmptyRequest(answered) && !failed;
@@ -108,11 +112,14 @@ function Filters() {
         </ChipRow>
       )}
       {isAnswered ? (
-        <LiveText testID="search-summary" className="px-5">
-          {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}${
-            understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''
-          }`}
-        </LiveText>
+        <View className="flex-row items-center justify-between gap-4 px-5">
+          <LiveText testID="search-summary" className="shrink">
+            {`${items.length}${hasMore ? '+' : ''} ${items.length === 1 && !hasMore ? 'result' : 'results'}${
+              understood.length > 0 ? ` · also matching ${understood.join(', ')}` : ''
+            }`}
+          </LiveText>
+          {items.length > 0 ? <LinkButton label="Select" onPress={onSelect} /> : null}
+        </View>
       ) : null}
     </View>
   );
@@ -176,6 +183,10 @@ function Empty() {
 export function SearchView() {
   const insets = useSafeAreaInsets();
   const { items, answered, refresh, loadMore } = useSearch();
+  const selection = useSelection();
+  // Otherwise a change could reach screenshots that are not among the results any more.
+  const { stop } = selection;
+  useEffect(() => stop(), [answered, stop]);
 
   useFocusEffect(
     useCallback(() => {
@@ -196,6 +207,8 @@ export function SearchView() {
         useIndexProgress.subscribe((now, before) => {
           if (now.revision !== before.revision) void refresh();
         }),
+        // Tags were changed.
+        subscribeToChanges(() => void refresh()),
         // Screenshots were added to or removed from the phone.
         useLibrary.subscribe((now, before) => {
           if (now.items !== before.items) void refresh();
@@ -220,9 +233,18 @@ export function SearchView() {
         items={items}
         startsAtTop={false}
         question={answered}
-        header={<Filters />}
+        header={<Filters onSelect={() => selection.start()} />}
         empty={<Empty />}
         onEndReached={() => void loadMore()}
+        selection={selection}
+      />
+      <SelectionBar
+        selection={selection}
+        startsAtTop
+        listAll={async () => {
+          const page = await search(await getDatabase(), answered, { limit: 1_000_000 });
+          return page.items.map((item) => item.id);
+        }}
       />
     </View>
   );
