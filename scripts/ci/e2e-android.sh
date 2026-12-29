@@ -69,6 +69,8 @@ run_last_flow reminders
 fire_at=$(adb shell cat "/data/data/$APP_ID/files/reminders.json" |
   jq '[.[] | select(.isShown | not)][0].fireAt / 1000 | floor')
 adb shell appops set "$APP_ID" SCHEDULE_EXACT_ALARM allow
+# Android saves this only now and then, and the restart below would lose it.
+adb shell appops write-settings
 adb shell cmd alarm set-timezone Pacific/Auckland
 # Restarts everything above the kernel. Android forgets all alarms, as in a normal restart.
 adb shell 'setprop sys.boot_completed 0; stop; sleep 2; start'
