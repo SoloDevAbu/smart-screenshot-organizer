@@ -5,7 +5,7 @@ import { deleteImported, findExisting, getImportedFile, listImported } from '@en
 import type { Original } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 
-import { reloadLibrary } from './library-store';
+import { reloadLibrary, withImported } from './library-store';
 
 /** Android refuses longer lists. */
 const MOST_PER_QUESTION = 2000;
@@ -79,8 +79,10 @@ export async function deleteScreenshots(
   }
   // Last, because nothing brings them back if the person declines the system's question.
   if (imported.length > 0) {
-    await deleteImported(imported.map((row) => row.uri));
-    await forget(db, imported);
+    await withImported(async () => {
+      await deleteImported(imported.map((row) => row.uri));
+      await forget(db, imported);
+    });
   }
   return true;
 }

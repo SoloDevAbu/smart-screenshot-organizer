@@ -79,12 +79,18 @@ object ImageSharing {
       }
       input.use {
         val type = resolver.getType(uri) ?: "image/png"
-        val copy = DocumentsContract.createDocument(resolver, parent, type, PARTIAL + name)
+        fun create(name: String) = DocumentsContract.createDocument(resolver, parent, type, name)
           ?: throw IOException("Could not save into this folder")
+        var copy = create(PARTIAL + name)
+        val canRename = canRename(context, copy)
+        if (!canRename) {
+          DocumentsContract.deleteDocument(resolver, copy)
+          copy = create(name)
+        }
         try {
           val output = resolver.openOutputStream(copy) ?: throw IOException("Could not save into this folder")
           output.use { input.copyTo(it, 1 shl 16) }
-          DocumentsContract.renameDocument(resolver, copy, name)
+          if (canRename) DocumentsContract.renameDocument(resolver, copy, name)
         } catch (error: Exception) {
           runCatching { DocumentsContract.deleteDocument(resolver, copy) }
           throw error
@@ -95,6 +101,12 @@ object ImageSharing {
     }
     return Result(count, uris.size - count)
   }
+
+  /** Some online storages cannot. */
+  private fun canRename(context: Context, document: Uri): Boolean =
+    context.contentResolver.query(document, arrayOf(Document.COLUMN_FLAGS), null, null, null)?.use {
+      it.moveToFirst() && it.getInt(0) and Document.FLAG_SUPPORTS_RENAME != 0
+    } ?: false
 
   /** Name and size. Null if the image is gone. */
   private fun describe(context: Context, uri: Uri): Pair<String, Long>? = try {

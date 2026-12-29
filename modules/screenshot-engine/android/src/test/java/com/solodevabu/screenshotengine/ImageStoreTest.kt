@@ -66,6 +66,12 @@ class ImageStoreTest {
   }
 
   @Test
+  fun `does not report an empty list when it cannot read the folder`() {
+    dir.writeText("not a folder")
+    assertThrows(IOException::class.java) { store.list() }
+  }
+
+  @Test
   fun `deletes only inside its folder`() {
     add("one")
     val outside = folder.newFile("outside")

@@ -1,7 +1,5 @@
 import CryptoKit
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 
 /// Images that other apps shared with this one. They are not in the photo library, so the app keeps
 /// the only copy. The address has no folder in it, because iOS moves the app's folder with updates.
@@ -50,11 +48,13 @@ enum ImportedImages {
     try removePartials(in: inbox)
     for file in try files(in: inbox) {
       try autoreleasepool {
-        guard let type = imageExtension(file) else {
+        // Stays for the next time if it cannot be read now.
+        guard let name = try? digest(file) else { return }
+        guard let type = SharedInbox.imageExtension(file) else {
           try FileManager.default.removeItem(at: file)
           return
         }
-        let target = directory.appendingPathComponent("\(try digest(file)).\(type)")
+        let target = directory.appendingPathComponent("\(name).\(type)")
         if FileManager.default.fileExists(atPath: target.path) {
           try FileManager.default.removeItem(at: file)
         } else {
@@ -62,17 +62,6 @@ enum ImportedImages {
         }
       }
     }
-  }
-
-  /// "png" for a PNG image, whatever its name says. Nil if it is no image.
-  static func imageExtension(_ file: URL) -> String? {
-    CGImageSourceCreateWithURL(file as CFURL, nil).flatMap(imageExtension)
-  }
-
-  static func imageExtension(_ source: CGImageSource) -> String? {
-    guard CGImageSourceGetCount(source) > 0, let type = CGImageSourceGetType(source) as String?
-    else { return nil }
-    return UTType(type)?.preferredFilenameExtension
   }
 
   private static func digest(_ file: URL) throws -> String {

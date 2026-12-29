@@ -65,7 +65,7 @@ function Header({ onSelect }: { onSelect: () => void }) {
           </Text>
           {isEmpty ? null : <LinkButton label="Select" onPress={onSelect} />}
         </View>
-        {remaining > 0 ? (
+        {remaining > 0 && canSeePhotos(access) ? (
           <Text className="text-sm text-muted dark:text-muted-dark">
             Reading text, {remaining.toLocaleString('en')} to go. You can keep using the app.
           </Text>

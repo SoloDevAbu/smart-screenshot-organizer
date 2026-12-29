@@ -10,6 +10,10 @@ public class ScreenshotEngineModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ScreenshotEngine")
 
+    OnCreate {
+      ImageSharing.queue.async(execute: ImageSharing.removeCopies)
+    }
+
     AsyncFunction("processImage") { (uri: String) -> [String: Any] in
       let image = try ImageProcessor.process(uri: uri)
       return [

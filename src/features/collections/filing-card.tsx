@@ -20,6 +20,7 @@ const KINDS: readonly GroupKind[] = ['collection', 'tag'];
 export function FilingCard({ row }: { row: Pick<ScreenshotRow, 'id' | 'is_favorite'> }) {
   const ids = useMemo(() => [row.id], [row.id]);
   const [open, setOpen] = useState<GroupKind | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
   const load = useCallback(
     async (db: Reader) => {
       const lists = await Promise.all(KINDS.map((kind) => listMemberships(db, kind, ids)));
@@ -42,10 +43,13 @@ export function FilingCard({ row }: { row: Pick<ScreenshotRow, 'id' | 'is_favori
     }
   };
   const share = async () => {
+    setIsSharing(true);
     try {
       await shareScreenshots(await getDatabase(), ids);
     } catch {
       Alert.alert('This could not be shared', 'Please try again.');
+    } finally {
+      setIsSharing(false);
     }
   };
   return (
@@ -70,7 +74,7 @@ export function FilingCard({ row }: { row: Pick<ScreenshotRow, 'id' | 'is_favori
       <View className="flex-row flex-wrap gap-x-6">
         <LinkButton label="Add to collection" onPress={() => setOpen('collection')} />
         <LinkButton label="Add tag" onPress={() => setOpen('tag')} />
-        <LinkButton label="Share" onPress={() => void share()} />
+        <LinkButton label="Share" disabled={isSharing} onPress={() => void share()} />
       </View>
       {open === null ? null : <FilingSheet kind={open} ids={ids} onClose={() => setOpen(null)} />}
     </Card>

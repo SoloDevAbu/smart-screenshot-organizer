@@ -42,7 +42,9 @@ class ImageStore(private val directory: File) {
   }
 
   fun list(): List<File> {
-    val files = directory.listFiles() ?: return emptyList()
+    if (!directory.exists()) return emptyList()
+    // An empty list would mean that every image is gone.
+    val files = directory.listFiles() ?: throw IOException("The images cannot be listed")
     val (partial, complete) = files.partition { it.name.endsWith(PARTIAL) }
     // What is left when Android ends the app during a copy. Newer ones may still be in progress.
     val old = System.currentTimeMillis() - PARTIAL_AGE

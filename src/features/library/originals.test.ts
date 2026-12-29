@@ -17,7 +17,10 @@ jest.mock('expo-media-library', () => ({
     { delete: jest.fn() },
   ),
 }));
-jest.mock('./library-store', () => ({ reloadLibrary: jest.fn() }));
+jest.mock('./library-store', () => ({
+  reloadLibrary: jest.fn(),
+  withImported: (task: () => unknown) => task(),
+}));
 jest.mock('react-native', () => ({
   Alert: { alert: jest.fn() },
   Platform: { OS: 'android', Version: 36 },

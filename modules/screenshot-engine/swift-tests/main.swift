@@ -43,7 +43,7 @@ func receive(_ data: Data) throws {
 try receive(png(gray: 0))
 try receive(png(gray: 0))
 try receive(png(gray: 1))
-try receive(Data("no image".utf8))
+try Data("no image".utf8).write(to: inbox.appendingPathComponent("text"))
 try ImportedImages.collect(from: inbox, into: images)
 let kept = try names(images)
 check(kept.count == 2 && kept.allSatisfy { $0.count == 36 && $0.hasSuffix(".png") }, "\(kept)")
@@ -53,6 +53,8 @@ check(try names(inbox).isEmpty, "The inbox is not empty")
 try receive(png(gray: 1))
 try ImportedImages.collect(from: inbox, into: images)
 check(try names(images) == kept, "An image is there twice")
+
+check((try? receive(Data("no image".utf8))) == nil, "Something else than an image was accepted")
 
 // A copy that failed leaves nothing. One that is still being written is left alone, until it is old.
 struct Stop: Error {}

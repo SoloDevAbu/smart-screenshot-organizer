@@ -11,6 +11,7 @@ import { getSetting, setSetting } from '@/db/settings';
 import type { Database } from '@/db/types';
 import { indexNewScreenshots } from '@/features/indexing/catch-up';
 import { coalesce } from '@/lib/coalesce';
+import { createLock } from '@/lib/lock';
 
 import { choosePhotos, getPhotoAccess, requestPhotoAccess, type PhotoAccess } from './access';
 
@@ -79,9 +80,15 @@ async function sync(db: Database, access: PhotoAccess): Promise<boolean> {
 
 let isListening = false;
 
+/**
+ * For everything that changes both the files of shared-in images and their rows. Otherwise a list of
+ * files from before a deletion could bring a deleted row back.
+ */
+export const withImported = createLock();
+
 /** Takes over images from other apps. This works without access to photos. */
 async function receiveImported(db: Database): Promise<void> {
-  const { added, removed } = await syncImported(db, await listImported());
+  const { added, removed } = await withImported(async () => syncImported(db, await listImported()));
   if (added + removed > 0) await reloadLibrary(db);
   if (added > 0) indexNewScreenshots(db).catch(() => undefined);
 }
@@ -92,8 +99,11 @@ export const refreshLibrary = coalesce(async () => {
     const access = await getPhotoAccess();
     const db = await getDatabase();
     const before = useLibrary.getState();
+    // After a problem, what is shown can be older than what is stored.
     const isSameView =
-      before.access !== null && canSeePhotos(before.access) === canSeePhotos(access);
+      !before.hasFailed &&
+      before.access !== null &&
+      canSeePhotos(before.access) === canSeePhotos(access);
     // Together with the access, so that the screen never shows photos it may not see any more.
     const items =
       isSameView && before.items.length > 0

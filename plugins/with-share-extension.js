@@ -39,6 +39,20 @@ const infoPlist = (config, group) => ({
   },
 });
 
+const PRIVACY = 'PrivacyInfo.xcprivacy';
+/** The extension sets the date of files in the shared folder. Apple wants a reason for that. */
+const privacyInfo = {
+  NSPrivacyTracking: false,
+  NSPrivacyTrackingDomains: [],
+  NSPrivacyCollectedDataTypes: [],
+  NSPrivacyAccessedAPITypes: [
+    {
+      NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+      NSPrivacyAccessedAPITypeReasons: ['C617.1'],
+    },
+  ],
+};
+
 /** Adds the program behind this app's icon in the iPhone's share sheet. */
 module.exports = function withShareExtension(config) {
   const bundleId = `${config.ios.bundleIdentifier}.${TARGET}`;
@@ -74,6 +88,7 @@ module.exports = function withShareExtension(config) {
       fs.mkdirSync(folder, { recursive: true });
       for (const file of SOURCES) fs.copyFileSync(file, path.join(folder, path.basename(file)));
       fs.writeFileSync(path.join(folder, 'Info.plist'), plist.build(infoPlist(mod, group)));
+      fs.writeFileSync(path.join(folder, PRIVACY), plist.build(privacyInfo));
       fs.writeFileSync(path.join(folder, `${TARGET}.entitlements`), plist.build(entitlements));
       return mod;
     },
@@ -95,9 +110,9 @@ function addTarget(project, bundleId, app) {
   const names = SOURCES.map((file) => path.basename(file));
   project.addBuildPhase(names, 'PBXSourcesBuildPhase', 'Sources', uuid);
   project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', uuid);
-  project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', uuid);
+  project.addBuildPhase([PRIVACY], 'PBXResourcesBuildPhase', 'Resources', uuid);
   const folder = project.addPbxGroup(
-    [...names, 'Info.plist', `${TARGET}.entitlements`],
+    [...names, PRIVACY, 'Info.plist', `${TARGET}.entitlements`],
     TARGET,
     TARGET,
   );

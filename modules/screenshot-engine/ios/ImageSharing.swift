@@ -2,95 +2,63 @@ import ExpoModulesCore
 import ImageIO
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
-/// Hands images to other apps. They are copied to a temporary folder first, one at a time, because
-/// other apps cannot open the photo library's own files.
-final class ImageSharing: NSObject, UIDocumentPickerDelegate {
+/// Hands images to other apps, or copies them into a folder that the person chose. Only one image is
+/// in memory at a time.
+enum ImageSharing {
   struct Failure: LocalizedError {
     let errorDescription: String?
   }
 
-  /// One at a time: a new one removes what an earlier one left.
   static let queue = DispatchQueue(label: "image-sharing", qos: .userInitiated)
 
-  private struct Copies {
-    let files: [URL]
-    /// Images that cannot be read now, for example because they are only in iCloud.
-    let skipped: Int
+  private struct Image {
+    let data: Data
+    /// Without the file extension.
+    let name: String
+    let type: String
   }
 
+  /// Other apps cannot open the photo library's own files, so they get copies from here.
   private static var folder: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("outgoing", isDirectory: true)
   }
 
-  /// Keeps itself alive until the system's file list is closed.
-  private static var current: ImageSharing?
-  private let onPick: (Bool) -> Void
-
-  private init(onPick: @escaping (Bool) -> Void) {
-    self.onPick = onPick
+  /// Copies can only be left when iOS ended the app while they were being shared.
+  static func removeCopies() {
+    try? FileManager.default.removeItem(at: folder)
   }
 
   /// Shows the system's share sheet. Call it on `queue`.
   static func share(_ uris: [String], from context: AppContext?, _ promise: Promise) {
-    withCopies(uris, promise) { copies, finish in
-      let sheet = UIActivityViewController(activityItems: copies.files, applicationActivities: nil)
-      sheet.completionWithItemsHandler = { _, isCompleted, _, _ in finish(isCompleted) }
-      try present(sheet, from: context)
-    }
-  }
-
-  /// Lets the person choose a folder for copies. Call it on `queue`.
-  static func export(_ uris: [String], from context: AppContext?, _ promise: Promise) {
-    withCopies(uris, promise) { copies, finish in
-      // Moves the copies there, so they never take up storage twice.
-      let picker = UIDocumentPickerViewController(forExporting: copies.files, asCopy: false)
-      let delegate = ImageSharing { isPicked in
-        current = nil
-        finish(isPicked)
-      }
-      picker.delegate = delegate
-      try present(picker, from: context)
-      current = delegate
-    }
-  }
-
-  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    onPick(true)
-  }
-
-  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    onPick(false)
-  }
-
-  private static func withCopies(
-    _ uris: [String], _ promise: Promise,
-    show: @escaping (Copies, @escaping (Bool) -> Void) throws -> Void
-  ) {
-    let copies: Copies
+    let files: [URL]
     do {
-      copies = try copy(uris)
+      removeCopies()
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      files = try copy(uris, into: folder)
     } catch {
       removeCopies()
       promise.reject(error)
       return
     }
-    let count = copies.files.count
-    let result = { (isDone: Bool) in ["count": isDone ? count : 0, "skipped": copies.skipped] }
-    if count == 0 {
-      promise.resolve(result(false))
+    let skipped = uris.count - files.count
+    if files.isEmpty {
+      promise.resolve(["count": 0, "skipped": skipped])
       return
     }
     DispatchQueue.main.async {
+      let sheet = UIActivityViewController(activityItems: files, applicationActivities: nil)
       var isFinished = false
+      sheet.completionWithItemsHandler = { activity, isCompleted, _, _ in
+        // Leaving a chosen app again leads back to the sheet, where another one can be chosen.
+        if isFinished || (activity != nil && !isCompleted) { return }
+        isFinished = true
+        queue.async(execute: removeCopies)
+        promise.resolve(["count": isCompleted ? files.count : 0, "skipped": skipped])
+      }
       do {
-        try show(copies) { isDone in
-          // Some apps report more than once.
-          if isFinished { return }
-          isFinished = true
-          queue.async(execute: removeCopies)
-          promise.resolve(result(isDone))
-        }
+        try present(sheet, from: context)
       } catch {
         queue.async(execute: removeCopies)
         promise.reject(error)
@@ -98,68 +66,117 @@ final class ImageSharing: NSObject, UIDocumentPickerDelegate {
     }
   }
 
+  /// Lets the person choose a folder, and copies the images straight into it. Those that are there
+  /// already are left alone, so after an interruption the same export only does the rest.
+  static func export(_ uris: [String], from context: AppContext?, _ promise: Promise) {
+    DispatchQueue.main.async {
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+      let choice = FolderChoice { chosen in
+        guard let chosen else {
+          promise.resolve(["count": 0, "skipped": 0])
+          return
+        }
+        queue.async {
+          let isOpen = chosen.startAccessingSecurityScopedResource()
+          defer { if isOpen { chosen.stopAccessingSecurityScopedResource() } }
+          do {
+            let count = try copy(uris, into: chosen).count
+            promise.resolve(["count": count, "skipped": uris.count - count])
+          } catch {
+            promise.reject(error)
+          }
+        }
+      }
+      picker.delegate = choice
+      do {
+        try present(picker, from: context)
+        FolderChoice.current = choice
+      } catch {
+        promise.reject(error)
+      }
+    }
+  }
+
   private static func present(_ controller: UIViewController, from context: AppContext?) throws {
     guard let parent = context?.utilities?.currentViewController() else {
-      throw Failure(errorDescription: "The system's list of apps cannot be shown")
+      throw Failure(errorDescription: "The system's window cannot be shown")
     }
     // iPads show it as a bubble, which needs a place to point to.
     if let bubble = controller.popoverPresentationController {
+      let bounds = parent.view.bounds
       bubble.sourceView = parent.view
-      bubble.sourceRect = CGRect(x: parent.view.bounds.midX, y: parent.view.bounds.midY, width: 0, height: 0)
+      bubble.sourceRect = CGRect(x: bounds.midX, y: bounds.midY, width: 0, height: 0)
       bubble.permittedArrowDirections = []
     }
     parent.present(controller, animated: true)
   }
 
-  private static func removeCopies() {
-    try? FileManager.default.removeItem(at: folder)
-  }
-
-  private static func copy(_ uris: [String]) throws -> Copies {
-    removeCopies()
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  /// Resolves with one file for each image that could be read. A copy that cannot be written ends it.
+  private static func copy(_ uris: [String], into folder: URL) throws -> [URL] {
     var files: [URL] = []
-    var names = Set<String>()
     for uri in uris {
       try autoreleasepool {
-        if uri.hasPrefix(ImportedImages.scheme) {
-          let source = try ImportedImages.file(uri: uri)
-          guard FileManager.default.fileExists(atPath: source.path) else { return }
-          let short = String(source.deletingPathExtension().lastPathComponent.prefix(8))
-          let target = target("Shared image \(short)", source.pathExtension, &names)
-          // On the same disk, iOS shares the storage between both files.
-          try FileManager.default.copyItem(at: source, to: target)
-          files.append(target)
-          return
-        }
-        // An image that cannot be read is skipped. A copy that cannot be written ends it all.
-        guard let data = try? PhotoLibrary.data(uri: uri) else { return }
-        let source = CGImageSourceCreateWithData(data as CFData, nil)
-        let target = target(
-          name(of: uri), source.flatMap(ImportedImages.imageExtension) ?? "png", &names)
-        try data.write(to: target)
-        files.append(target)
+        guard let image = read(uri) else { return }
+        files.append(try write(image, into: folder))
       }
     }
-    return Copies(files: files, skipped: uris.count - files.count)
+    return files
   }
 
-  private static func name(of uri: String) -> String {
+  /// Nil if the image cannot be read now, for example because it is only in iCloud.
+  private static func read(_ uri: String) -> Image? {
+    if uri.hasPrefix(ImportedImages.scheme) {
+      guard let file = try? ImportedImages.file(uri: uri),
+        let data = try? Data(contentsOf: file, options: .mappedIfSafe)
+      else { return nil }
+      let short = file.deletingPathExtension().lastPathComponent.prefix(8)
+      return Image(data: data, name: "Shared image \(short)", type: file.pathExtension)
+    }
+    guard let data = try? PhotoLibrary.data(uri: uri) else { return nil }
+    let source = CGImageSourceCreateWithData(data as CFData, nil)
     let original = PhotoLibrary.asset(uri: uri)
       .flatMap { PHAssetResource.assetResources(for: $0).first?.originalFilename }
     let name = ((original ?? "") as NSString).deletingPathExtension
       .replacingOccurrences(of: "/", with: "-")
-    return name.isEmpty || name.hasPrefix(".") ? "Screenshot" : name
+    return Image(
+      data: data, name: name.isEmpty || name.hasPrefix(".") ? "Screenshot" : name,
+      type: source.flatMap(SharedInbox.imageExtension) ?? "png")
   }
 
-  /// A name that no other copy has. Edited photos all have the same original name.
-  private static func target(_ name: String, _ type: String, _ names: inout Set<String>) -> URL {
-    var free = "\(name).\(type)"
+  /// Never replaces a file. The same image under the same name is not written again.
+  private static func write(_ image: Image, into folder: URL) throws -> URL {
     var number = 1
-    while !names.insert(free.lowercased()).inserted {
+    while true {
+      let name = number == 1 ? image.name : "\(image.name) \(number)"
+      let target = folder.appendingPathComponent("\(name).\(image.type)")
+      if !FileManager.default.fileExists(atPath: target.path) {
+        // Appears under its name only when it is complete.
+        try image.data.write(to: target, options: .atomic)
+        return target
+      }
+      if (try? Data(contentsOf: target, options: .mappedIfSafe)) == image.data { return target }
       number += 1
-      free = "\(name) \(number).\(type)"
     }
-    return folder.appendingPathComponent(free)
+  }
+}
+
+/// Reports the folder that the person chose. Nil means cancelled.
+private final class FolderChoice: NSObject, UIDocumentPickerDelegate {
+  /// The system's window does not keep it alive.
+  static var current: FolderChoice?
+  private let done: (URL?) -> Void
+
+  init(done: @escaping (URL?) -> Void) {
+    self.done = done
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    Self.current = nil
+    done(urls.first)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    Self.current = nil
+    done(nil)
   }
 }
