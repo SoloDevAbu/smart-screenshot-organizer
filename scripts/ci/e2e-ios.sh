@@ -53,6 +53,11 @@ run_flows || { grep -q 'iOS driver not ready in time' "$RESULTS/flows.txt" &&
   # Maestro also reports a slow start as a crash. A real one leaves a report.
   cp ~/Library/Logs/DiagnosticReports/ScreenshotOrganizer* "$RESULTS/" 2> /dev/null &&
     head -c 6000 "$RESULTS"/ScreenshotOrganizer* || step "The app did not crash"
+  # Shows whether a tap reached the app and whether iOS was asked for access to photos.
+  step "Taps and photo permission"
+  find "$RESULTS/maestro" -name maestro.log -exec grep -iE 'tap(ping| on)' {} + | tail -60 | cut -c1-300 || true
+  xcrun simctl spawn "$device" log show --last 10m --predicate \
+    'process == "tccd" AND eventMessage CONTAINS "kTCCServicePhotos"' | tail -60 | cut -c1-300 || true
   exit 1
 }
 log_images
