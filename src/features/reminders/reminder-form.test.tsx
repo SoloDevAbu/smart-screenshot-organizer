@@ -8,6 +8,8 @@ import type { Database } from '@/db/types';
 import { ReminderForm } from './reminder-form';
 import { saveReminder, useReminders } from './reminders';
 import { RemindersCard } from './reminders-card';
+import { RemindersScreen } from './reminders-screen';
+import { RemindersSettings } from './reminders-settings';
 
 jest.mock('expo-router', () => ({ useLocalSearchParams: jest.fn(), useRouter: jest.fn() }));
 jest.mock('@/db/database', () => ({ getDatabase: jest.fn() }));
@@ -83,4 +85,30 @@ it('shows a due reminder, and says when reminders can be late', async () => {
   expect(screen.getByRole('button', { name: 'Done: Pay' })).toBeTruthy();
   expect(screen.queryByText('Other')).toBeNull();
   expect(screen.getByRole('button', { name: 'Deliver on time' })).toBeTruthy();
+});
+
+it('lists every reminder, also of an image that is gone', async () => {
+  useReminders.setState({
+    items: [reminder(5), { ...reminder(20), id: 5, note: 'Other', is_available: 0 }],
+    access: { notifications: 'off', isExact: true },
+    now: 10,
+  });
+  await render(<RemindersScreen />);
+  expect(screen.getByRole('button', { name: 'Open Settings' })).toBeTruthy();
+  expect(screen.getByText('Not available')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Open screenshot: Pay'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/screenshot/[id]', params: { id: 7 } });
+});
+
+it('says when there are no reminders', async () => {
+  await render(<RemindersScreen />);
+  expect(screen.getByText(/You have no reminders/)).toBeTruthy();
+});
+
+it('leads from the settings to the list', async () => {
+  useReminders.setState({ items: [reminder(5)] });
+  await render(<RemindersSettings />);
+  expect(screen.getByText('You have 1 reminder.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show reminders' }));
+  expect(router.push).toHaveBeenCalledWith('/reminders');
 });

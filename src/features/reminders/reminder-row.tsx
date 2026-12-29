@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
+import { announce, LiveText } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { formatDateTime } from '@/lib/format';
 
@@ -18,6 +19,7 @@ export function ReminderRow({ item }: { item: Reminder }) {
   const finish = async () => {
     try {
       await deleteReminder(await getDatabase(), item.id);
+      announce(isDue ? 'Reminder done' : 'Reminder deleted');
     } catch {
       setHasFailed(true);
     }
@@ -36,11 +38,7 @@ export function ReminderRow({ item }: { item: Reminder }) {
         {item.note ? (
           <Text className="text-base text-ink dark:text-ink-dark">{item.note}</Text>
         ) : null}
-        {hasFailed ? (
-          <Text accessibilityRole="alert" className="text-sm text-red-700 dark:text-red-300">
-            This could not be saved. Please try again.
-          </Text>
-        ) : null}
+        {hasFailed ? <LiveText isError>This could not be saved. Please try again.</LiveText> : null}
       </View>
       <View className="flex-row flex-wrap gap-2">
         <Chip

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { requestNotifications } from '@phone';
 import { Chip } from '@/components/chip';
-import { Body, Button } from '@/components/ui';
+import { announce, Body, Button, LiveText } from '@/components/ui';
 import { getDatabase } from '@/db/database';
 import { readMoment } from '@/features/actions/moment';
 import { formatDateTime } from '@/lib/format';
@@ -52,6 +52,7 @@ export function ReminderForm() {
         fireAt: time,
         note,
       });
+      announce('Reminder set');
       router.back();
     } catch {
       setError('The reminder could not be set. Please try again.');
@@ -89,16 +90,11 @@ export function ReminderForm() {
         value={note}
         onChangeText={setNote}
         placeholder="Note (optional)"
-        placeholderClassName="text-muted dark:text-muted-dark"
         maxLength={MAX_NOTE}
         returnKeyType="done"
-        className="min-h-12 rounded-xl bg-card px-4 text-base text-ink dark:bg-card-dark dark:text-ink-dark"
+        className="min-h-12 rounded-xl bg-card px-4 text-base text-ink placeholder:text-muted dark:bg-card-dark dark:text-ink-dark dark:placeholder:text-muted-dark"
       />
-      {error === null ? null : (
-        <Text accessibilityRole="alert" className="text-base text-red-700 dark:text-red-300">
-          {error}
-        </Text>
-      )}
+      {error === null ? null : <LiveText isError>{error}</LiveText>}
       <Button
         testID="save-reminder"
         label={edited ? 'Save' : 'Set reminder'}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Chip } from '@/components/chip';
+import { announce, LiveText } from '@/components/ui';
 import type { DetectedItem } from '@/features/detection/detect';
 
 import { actionsFor, explainFailure, type Action } from './actions';
@@ -16,6 +17,7 @@ export function ItemActions({ item, screenshotId }: { item: DetectedItem; screen
     try {
       await action.run();
       setIsCopied(action.label === 'Copy');
+      if (action.label === 'Copy') announce('Copied');
     } catch (problem) {
       setError(explainFailure(problem));
     }
@@ -37,15 +39,7 @@ export function ItemActions({ item, screenshotId }: { item: DetectedItem; screen
           );
         })}
       </View>
-      {error === null ? null : (
-        <Text
-          accessibilityLiveRegion="polite"
-          accessibilityRole="alert"
-          className="text-sm text-red-700 dark:text-red-300"
-        >
-          {error}
-        </Text>
-      )}
+      {error === null ? null : <LiveText isError>{error}</LiveText>}
     </View>
   );
 }

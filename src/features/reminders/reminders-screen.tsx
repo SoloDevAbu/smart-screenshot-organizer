@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeImage } from '@engine';
 import { Body, Card } from '@/components/ui';
+import { formatDateTime } from '@/lib/format';
 
 import { AccessNotice } from './access-notice';
 import { ReminderRow } from './reminder-row';
@@ -16,7 +17,7 @@ function Item({ item }: { item: Reminder }) {
       {item.is_available ? (
         <Pressable
           accessibilityRole="imagebutton"
-          accessibilityLabel="Open screenshot"
+          accessibilityLabel={`Open screenshot: ${item.note || formatDateTime(item.fire_at)}`}
           onPress={() =>
             router.push({ pathname: '/screenshot/[id]', params: { id: item.screenshot_id } })
           }
@@ -25,7 +26,7 @@ function Item({ item }: { item: Reminder }) {
           <NativeImage uri={item.uri} version={item.modified_at} style={{ flex: 1 }} />
         </Pressable>
       ) : (
-        <View className="h-24 w-16 items-center justify-center rounded-lg bg-surface dark:bg-surface-dark">
+        <View className="min-h-24 min-w-16 items-center justify-center rounded-lg bg-surface dark:bg-surface-dark">
           <Text className="text-center text-xs text-muted dark:text-muted-dark">Not available</Text>
         </View>
       )}

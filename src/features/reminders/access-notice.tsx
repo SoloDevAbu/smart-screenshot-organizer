@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking } from 'react-native';
 
 import { openExactAlarmSettings, requestNotifications, type ReminderAccess } from '@phone';
-import { Body, Button } from '@/components/ui';
+import { Body, Button, LiveText } from '@/components/ui';
 
 import { refreshReminders } from './reminders';
 
@@ -46,7 +46,7 @@ export function AccessNotice({ access }: { access: ReminderAccess | null }) {
         </>
       ) : null}
       {hasFailed ? (
-        <Body>That page could not be opened. Please open Settings yourself.</Body>
+        <LiveText isError>That page could not be opened. Please open Settings yourself.</LiveText>
       ) : null}
     </>
   );
