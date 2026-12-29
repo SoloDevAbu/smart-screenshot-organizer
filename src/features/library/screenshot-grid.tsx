@@ -3,6 +3,7 @@ import { useMemo, type ReactElement } from 'react';
 import { Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PAGE_END } from '@/components/ui';
 import type { ScreenshotListItem } from '@/db/screenshots';
 import { formatMonth } from '@/lib/format';
 
@@ -82,7 +83,7 @@ export function ScreenshotGrid({ items, header, empty, groupByMonth = false, ...
       onEndReachedThreshold={1}
       contentContainerStyle={{
         paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 32,
+        paddingBottom: insets.bottom + PAGE_END,
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}
