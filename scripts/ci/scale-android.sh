@@ -33,8 +33,9 @@ count_done() {
 # Keeps the highest memory use so far in $peak, in MB.
 measure() {
   local now
-  now=$(adb shell dumpsys meminfo "$APP_ID" | awk '/TOTAL PSS:/ { print int($3 / 1024); exit }')
-  if [ "${now:-0}" -gt "$peak" ]; then peak=$now; fi
+  now=$(adb shell dumpsys meminfo "$APP_ID" | awk '/TOTAL PSS:/ && !found++ { print int($3 / 1024) }') || true
+  [ -n "$now" ] || fail 'The app is not running any more'
+  if [ "$now" -gt "$peak" ]; then peak=$now; fi
 }
 
 start_app() { adb shell am start -W -n "$APP_ID/.MainActivity" > /dev/null; }
@@ -71,8 +72,12 @@ echo "Stopped after $before of $TOTAL"
 [ "$before" -lt "$TOTAL" ] || fail 'The app finished before it could be stopped'
 
 start_app
-sleep 5
-after=$(count_done)
+# A copy made while the app writes can miss the newest rows, so a low number is checked again.
+for _ in 1 2 3 4 5; do
+  sleep 5
+  after=$(count_done)
+  if [ "${after:-0}" -ge "$before" ]; then break; fi
+done
 [ "${after:-0}" -ge "$before" ] || fail "Results were lost: $before before the stop, $after after it"
 wait_for $TOTAL 2400
 [ $peak -le $INDEXING_LIMIT_MB ] || fail "Indexing used $peak MB, the limit is $INDEXING_LIMIT_MB MB"

@@ -1,14 +1,7 @@
 appId: com.solodevabu.screenshotorganizer
 name: Photo access brings in the screenshots and their text
 ---
-<<<<<<< HEAD
 - runFlow: steps/start-without-photos.yaml
-=======
-- stopApp
-- launchApp:
-    clearState: true
-    permissions: { all: unset }
->>>>>>> d7180e3 (Stop the app before its data is cleared in the library test)
 - extendedWaitUntil:
     visible: Bring in your screenshots
     timeout: 60000
