@@ -1,0 +1,37 @@
+appId: com.solodevabu.screenshotorganizer
+name: Search finds imported screenshots by text, category and date
+---
+- runFlow: steps/start-clean.yaml
+- extendedWaitUntil:
+    visible: { id: screenshot-tile }
+    timeout: 60000
+- tapOn: Search
+- tapOn: { id: search-field }
+# Typed while the text may still be unread. The result has to appear by itself.
+- inputText: bookshop
+- extendedWaitUntil:
+    visible: 1 result
+    timeout: 150000
+- tapOn: { id: screenshot-tile }
+- scrollUntilVisible:
+    element: 'Category: Payments'
+    timeout: 60000
+- scrollUntilVisible:
+    element: \$24.50
+- assertVisible: Price
+- takeScreenshot: search-detected-payment
+- runFlow:
+    when: { platform: Android }
+    commands: [back]
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: Back
+- assertVisible: 1 result
+- tapOn: Clear search
+- tapOn: { id: search-field }
+- inputText: travel december 2026
+- extendedWaitUntil:
+    visible: 1 result · also matching December 2026, Travel
+    timeout: 60000
+- takeScreenshot: search-travel

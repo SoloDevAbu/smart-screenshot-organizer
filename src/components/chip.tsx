@@ -5,18 +5,22 @@ export function Chip({
   label,
   selected,
   onPress,
+  isOnCard = false,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** On a card, a chip needs another color than the card to be visible. */
+  isOnCard?: boolean;
 }) {
+  const unselected = isOnCard ? 'bg-surface dark:bg-surface-dark' : 'bg-card dark:bg-card-dark';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       className={`min-h-11 justify-center rounded-full px-4 active:opacity-80 ${
-        selected ? 'bg-brand' : 'bg-card dark:bg-card-dark'
+        selected ? 'bg-brand' : unselected
       }`}
     >
       <Text
