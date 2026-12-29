@@ -101,5 +101,5 @@ contain no keys.
 ## Store screenshots
 
 Actions → Store screenshots → Run workflow. It opens the real app with the invented screenshots in
-`scripts/store/demo` and makes six pictures each for an Android phone and tablet, two iPhone sizes and
+`scripts/store/demo` and makes seven pictures each for an Android phone and tablet, two iPhone sizes and
 the iPad. Download them from the run's page.

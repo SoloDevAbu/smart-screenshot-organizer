@@ -72,3 +72,17 @@ name: Pictures for the store pages
 - waitForAnimationToEnd
 # Not the vault itself: on Android, the app keeps it out of every screenshot.
 - takeScreenshot: 5-collections
+- tapOn: Settings
+- scrollUntilVisible:
+    element: { id: open-storage }
+# To the end of the page, because the button can still be behind the tab bar.
+- scroll
+- tapOn: { id: open-storage }
+- extendedWaitUntil:
+    visible: { id: storage-total }
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: Looking for what you may not need
+    timeout: 120000
+- waitForAnimationToEnd
+- takeScreenshot: 7-storage
