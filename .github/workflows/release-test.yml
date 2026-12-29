@@ -1,0 +1,55 @@
+name: Release test (temporary)
+on:
+  push:
+    branches: [claude/project-thread-jhqc2f]
+permissions:
+  contents: read
+concurrency:
+  group: release-test
+  cancel-in-progress: true
+env:
+  CI: 1
+  EXPO_NO_TELEMETRY: 1
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --no-audit --no-fund
+      - run: scripts/release/build-android.sh "$GITHUB_RUN_NUMBER"
+      - name: Sign with a throwaway key
+        run: |
+          keytool -genkeypair -keystore /tmp/k.jks -storepass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 9999 -dname CN=Test
+          export ANDROID_UPLOAD_KEYSTORE_PASSWORD=throwaway ANDROID_UPLOAD_KEY_ALIAS=upload
+          ANDROID_UPLOAD_KEYSTORE=$(base64 -w0 /tmp/k.jks) scripts/release/sign-android.sh build/release/*-unsigned.aab /tmp/signed.aab
+          curl -fsSL -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar /tmp/bundletool.jar validate --bundle /tmp/signed.aab | head -40
+          java -jar /tmp/bundletool.jar dump manifest --bundle /tmp/signed.aab | head -80
+          unzip -l /tmp/signed.aab | grep -E 'META-INF|BUNDLE-META|lib/' | head -60
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, package-manager-cache: false }
+      - run: npm ci --no-audit --no-fund
+      - run: scripts/release/build-ios.sh "$GITHUB_RUN_NUMBER"
+      - name: Without keys
+        run: scripts/release/sign-ios.sh build/release/ScreenshotOrganizer-unsigned.xcarchive.tar.gz build/signed
+      - name: Entitlements kept, and how far Apple's export gets without an account
+        run: |
+          app=build/release/ScreenshotOrganizer.xcarchive/Products/Applications/ScreenshotOrganizer.app
+          codesign -d --entitlements - --xml "$app" | plutil -p - || true
+          ls "$app" "$app/Frameworks" || true
+          codesign -d --entitlements - --xml "$app/PlugIns/ShareExtension.appex" | plutil -p - || true; plutil -p "$app/PlugIns/ShareExtension.appex/Info.plist"; ls "$app/PlugIns/ShareExtension.appex"
+          sed 's/ -allowProvisioningUpdates.*/ || true; exit 0/; /-authenticationKey/d' scripts/release/sign-ios.sh > /tmp/export.sh
+          cat /tmp/export.sh | tail -12
+          APPLE_API_KEY=x APPLE_API_KEY_ID=x APPLE_API_ISSUER_ID=x APPLE_TEAM_ID=ABCDE12345 bash /tmp/export.sh build/release/ScreenshotOrganizer-unsigned.xcarchive.tar.gz build/signed 2>&1 | tail -40
