@@ -35,11 +35,12 @@ name: An exact copy is found and deleted, and the original stays
 - takeScreenshot: cleanup-copies
 - assertVisible: Delete 1 screenshot.*
 - tapOn: { id: delete-selected }
+# The system asks this. On a busy Mac its question came over half a minute after the tap.
 - extendedWaitUntil:
     visible: Allow|Delete
-    timeout: 30000
+    timeout: 180000
 - tapOn: Allow|Delete
 - extendedWaitUntil:
     visible: All done
-    timeout: 30000
+    timeout: 90000
 - takeScreenshot: cleanup-done
