@@ -13,8 +13,13 @@ In this order. Steps 1 to 3 take the longest, because others have to check you.
    app can go public. Ask a few more than 12, because the count drops if someone leaves.
 2. **Apple Developer account**, US$99 a year, at
    [developer.apple.com](https://developer.apple.com/programs/enroll/).
-3. **Test on real phones:** fingerprint and face unlock, reading screenshots overnight, battery use, and
-   a phone with Android 10 or older. Computers in the cloud cannot test these.
+3. **Test on real phones.** Computers in the cloud cannot test these:
+   - fingerprint and face unlock, and a phone with Android 10 or older
+   - reading a large library overnight, and what it costs in battery
+   - sharing, exporting and deleting hundreds of screenshots at once
+   - sharing images into the app from the apps you use
+   - on an iPhone, a reminder after a restart, and tapping one in the list of notifications
+   - similar screenshots under Settings: the suggestions were only tested with invented ones
 4. **Protect the release step** in GitHub, see [below](#1-protect-the-release-step).
 5. **Create the keys** and store them in GitHub, see [below](#2-android-upload-key).
 6. **Fill in the store pages** with [listing.md](store/listing.md) and [answers.md](store/answers.md).
