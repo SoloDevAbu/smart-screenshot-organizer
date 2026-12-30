@@ -61,6 +61,12 @@ visit_all() {
       sleep 2
     fi
     read_screen
+    # Once, Android described a screen as empty that was only just opening. It gets one more chance.
+    if ! grep -q "package=\"$APP_ID\"[^>]*clickable=\"true\"" "$dump"; then
+      echo "Android found nothing to tap yet on \"$name\""
+      sleep 2
+      read_screen
+    fi
     if ! node scripts/ci/check-screen.mjs "$name, $kind" "$dump" "$density"; then
       status=1
       adb exec-out screencap -p > "$RESULTS/problem-$name.png"
@@ -74,11 +80,6 @@ visit_all() {
 }
 
 visit_all 'normal text'
-# TEMPORARY: how often is the viewer empty?
-all=("${SCREENS[@]}")
-SCREENS=(detail:screenshot/1 viewer:viewer/1)
-for try in $(seq 40); do visit_all "try $try"; done
-SCREENS=("${all[@]}")
 adb shell settings put system font_scale 2.0
 adb shell cmd uimode night yes > /dev/null
 adb shell am force-stop "$APP_ID"
@@ -87,7 +88,7 @@ adb shell settings put system font_scale 1.0
 adb shell cmd uimode night no > /dev/null
 # A crash while a screen opens would otherwise only show as an empty screen.
 adb logcat -d > "$RESULTS/logcat-screens.txt"
-if grep -A25 "AndroidRuntime: Process: $APP_ID" "$RESULTS/logcat-screens.txt" | cut -c1-300; then
+if grep -A25 -E "AndroidRuntime: Process: $APP_ID|>>> $APP_ID <<<" "$RESULTS/logcat-screens.txt" | cut -c1-300; then
   echo "::error::The app crashed"; status=1
 fi
 exit $status
