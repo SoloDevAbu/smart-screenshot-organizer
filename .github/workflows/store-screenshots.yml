@@ -4,12 +4,18 @@ name: Store screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      devices:
+        description: Which pictures to take
+        type: choice
+        options: [all, android, iphone, ipad]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: store-screenshots-${{ github.ref }}
+  group: store-screenshots-${{ github.ref }}-${{ inputs.devices }}
   cancel-in-progress: true
 
 env:
@@ -20,6 +26,7 @@ env:
 jobs:
   android:
     name: Google Play
+    if: inputs.devices == 'all' || inputs.devices == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -52,6 +59,7 @@ jobs:
 
   ios:
     name: App Store
+    if: inputs.devices != 'android'
     runs-on: macos-26
     timeout-minutes: 120
     steps:
@@ -71,6 +79,7 @@ jobs:
         run: scripts/ci/repack.sh ios
       - if: steps.app.outputs.cache-hit != 'true'
         run: scripts/ci/build-ios.sh
-      - run: scripts/store/ios.sh build/app.app
+      - run: scripts/store/ios.sh build/app.app "$DEVICES"
+        env: { DEVICES: '${{ inputs.devices }}' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: app-store, path: build/store, retention-days: 30 }
