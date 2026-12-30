@@ -1,7 +1,7 @@
 # Privacy policy
 
 **Smart Screenshot Organizer**, for Android and iOS. Published by SoloDevAbu.
-Last changed on December 29, 2026.
+Last changed on December 30, 2026.
 
 ## In short
 
@@ -32,11 +32,18 @@ call or message a number, write an email, look up an address on the map or add a
 from what a screenshot says. The app then hands only that detail to the app that your phone opens, and
 never reads your calendar, contacts or messages. What happens to it there depends on that app or place.
 
-- **On Android**, the app does not have permission to use the internet, so Android itself prevents it
-  from sending anything. The app contains Google's ML Kit to read text. ML Kit can normally report
-  usage figures to Google. In this app it cannot, because of the missing permission.
+- **On Android**, the app does not have permission to use the internet, so it cannot connect to any
+  server. The app contains Google's ML Kit to read text. ML Kit normally reports usage figures to
+  Google, by itself and through Google Play services, which is a separate app on most phones. Both ways
+  are switched off in this app.
 - **On iPhone and iPad**, the app reads text with a function that is built into iOS and does not connect
-  to any server.
+  to any server. If you keep your photos in iCloud, some screenshots may no longer be on your iPhone.
+  When you open one of those, iOS downloads it from your own iCloud, as it does in Photos. The app
+  never starts such a download by itself.
+
+The app's copy buttons put text on the clipboard of this phone only. What you select and copy by hand
+is handled by your phone: iPhones, for example, can offer it to your other Apple devices nearby. Some keyboards also keep or sync what is on the
+clipboard.
 
 Google and Apple run the stores you install the app from. They may give us general figures, such as
 the number of downloads, and crash reports if you agreed to share those in your phone's settings.

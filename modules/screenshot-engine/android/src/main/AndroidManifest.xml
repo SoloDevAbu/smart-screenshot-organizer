@@ -1,11 +1,31 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
   <application>
-    <!-- ML Kit's way of sending usage numbers to Google. Android blocks that anyway, because the app
-      has no internet permission. Without this service nothing is collected or scheduled either. -->
+    <!-- Libraries that would contact Google in the background. scripts/ci/check-permissions.sh checks
+      that all three stay out of the app.
+      1. ML Kit's own way of sending usage numbers. It could not reach the internet from this app, but
+      without this service nothing is collected or scheduled either. -->
     <service
       android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
       tools:node="remove" />
+    <!-- 2. ML Kit also tells Google Play services about every image it has read: when, how long it took
+      and whether it worked. Play services is another app, with internet access. Its library refuses to
+      connect to it when this entry is missing. Reading text does not need it: the model is part of
+      this app. -->
+    <meta-data
+      android:name="com.google.android.gms.version"
+      tools:node="remove" />
+    <!-- 3. Asks Play services for a font with newer emoji, which it may have to download. The phone's
+      own emoji are enough. -->
+    <provider
+      android:name="androidx.startup.InitializationProvider"
+      android:authorities="${applicationId}.androidx-startup"
+      android:exported="false"
+      tools:node="merge">
+      <meta-data
+        android:name="androidx.emoji2.text.EmojiCompatInitializer"
+        tools:node="remove" />
+    </provider>
     <!-- Behind this app's name in the share menu of other apps. -->
     <activity
       android:name=".ReceiveActivity"

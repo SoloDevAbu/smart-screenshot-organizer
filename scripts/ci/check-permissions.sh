@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fails when the app asks for a permission that is not on the list, where each entry needs a reason,
-# or when Android may back the app's data up or copy it to a new phone.
+# when Android may back the app's data up or copy it to a new phone, or when a library could contact
+# Google in the background. modules/screenshot-engine/android/src/main/AndroidManifest.xml says why.
 source "$(dirname "$0")/common.sh"
 allowed=(
   android.permission.ACCESS_NETWORK_STATE       # WorkManager: only sees whether a network exists
@@ -29,3 +30,9 @@ grep -q 'allowBackup.*=false' <<< "$manifest" && grep -q 'dataExtractionRules' <
   echo "::error::Android may copy the app's data to the cloud or to another phone"
   exit 1
 }
+for part in com.google.android.gms.version EmojiCompatInitializer TransportBackendDiscovery; do
+  if grep -qF "$part" <<< "$manifest"; then
+    echo "::error::$part is in the app, so a library could contact Google"
+    exit 1
+  fi
+done

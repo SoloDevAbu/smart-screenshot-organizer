@@ -52,8 +52,9 @@ name: A reminder arrives while the app is closed, and opens its screenshot
 - runFlow:
     when: { platform: iOS }
     commands:
-      # The banner, which stays for a few seconds. A tap in the list of notifications does not start
-      # the app on a simulator.
+      # The banner, which stays for a few seconds. For a tap in the list of notifications the
+      # simulator only shows that one can swipe ("Hinting side swipe instead of executing action" in
+      # its log), so the app never hears of it.
       - extendedWaitUntil:
           visible: Pay the bill
           timeout: 150000

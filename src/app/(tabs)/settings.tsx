@@ -21,8 +21,8 @@ export default function SettingsScreen() {
         </Body>
         {Platform.OS === 'android' ? (
           <Body>
-            This app does not have internet permission, so Android itself prevents it from sending
-            anything.
+            This app does not have internet permission, so Android does not let it connect to any
+            server.
           </Body>
         ) : null}
         <Button label="Privacy policy" onPress={() => void openPrivacyPolicy()} />

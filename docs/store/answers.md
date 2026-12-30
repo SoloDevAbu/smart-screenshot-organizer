@@ -1,6 +1,6 @@
 # Answers for the store forms
 
-Checked against the app and the store rules on December 29, 2026. Go through the [last check](#last-check-before-submitting) before you submit.
+Checked against the app and the store rules on December 30, 2026. Go through the [last check](#last-check-before-submitting) before you submit.
 
 ## Google Play Console
 
@@ -37,10 +37,12 @@ Google asks nothing further after that, but the form and the privacy policy are 
   count.
 - The release build has no `INTERNET` permission. CI fails if it ever appears
   (`scripts/ci/check-permissions.sh`), and the release build checks it again.
-- Google's ML Kit normally reports usage figures, and Google's guide asks apps to declare them. Its
-  only way out is an upload by the app itself (`CctTransportBackend` in
-  `transport-backend-cct` 2.3.3), which Android blocks here. If the app ever gets internet
-  permission, this answer becomes wrong.
+- Google's ML Kit normally reports usage figures, and Google's guide asks apps to declare them. It has
+  two ways: an upload by the app itself (`CctTransportBackend`), and Google Play services, a separate
+  app with internet access that is told about every image ML Kit has read. The app's manifest switches
+  both off, and also a font library that asks Play services for newer emoji
+  (`modules/screenshot-engine/android/src/main/AndroidManifest.xml`). The same check in CI fails if one
+  comes back. Look at both ways again before updating ML Kit.
 - When a user shares an image with another app, that is their own action, which Google does not count
   as sharing by the app.
 
@@ -53,7 +55,7 @@ Google refuses, the app can still work with photos the user selects.
 **Describe your app's use of READ_MEDIA_IMAGES**
 
 ```text
-Smart Screenshot Organizer is a gallery and organizer for screenshots. Its core feature is to find all screenshots on the device, read their text on the device, sort them into categories and make them searchable. New screenshots are added automatically, also in the background. The app shows, organizes and, at the user's request, deletes them.
+Smart Screenshot Organizer is a gallery and organizer for screenshots. Its core feature is to find all screenshots on the device, read their text on the device, sort them into categories and make them searchable. New screenshots are found automatically each time the app is opened. Reading their text can continue in the background. The app shows, organizes and, at the user's request, deletes them.
 ```
 
 **Why is the Android photo picker not enough?**

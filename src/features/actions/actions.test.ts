@@ -47,11 +47,14 @@ it('never opens an address that is not a web page', () => {
   expect(labels({ kind: 'url', value: 'javascript:alert(1)', label: 'x' })).toEqual(['Copy']);
 });
 
+// iOS would otherwise offer the text to the person's other devices.
+const onThisPhone = { ios: { localOnly: true } };
+
 it('copies prices as shown and numbers as they are dialled', async () => {
   await run({ kind: 'price', value: 'INR 500', label: 'Rs. 500' }, 'Copy');
-  expect(setStringAsync).toHaveBeenLastCalledWith('Rs. 500');
+  expect(setStringAsync).toHaveBeenLastCalledWith('Rs. 500', onThisPhone);
   await run({ kind: 'phone', value: '+14155550132', label: '+1 (415) 555-0132' }, 'Copy');
-  expect(setStringAsync).toHaveBeenLastCalledWith('+14155550132');
+  expect(setStringAsync).toHaveBeenLastCalledWith('+14155550132', onThisPhone);
 });
 
 it('offers a reminder only for dates that are still to come', async () => {
