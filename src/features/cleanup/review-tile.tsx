@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { NativeImage } from '@engine';
 import { formatBytes, formatDateTime } from '@/lib/format';
+import { useHold } from '@/lib/use-hold';
 
 import type { ReviewItem } from './review';
 
@@ -26,8 +27,13 @@ export const ReviewTile = memo(function ReviewTile({
   onOpen,
 }: Props) {
   const size = item.byte_size > 0 ? formatBytes(item.byte_size) : null;
+  const press = useHold(
+    () => onToggle(item.id),
+    () => onOpen(item.id),
+  );
   return (
     <Pressable
+      {...press}
       testID="review-tile"
       accessibilityRole="checkbox"
       accessibilityState={{ checked: isSelected }}
@@ -37,8 +43,6 @@ export const ReviewTile = memo(function ReviewTile({
       accessibilityHint="Selects it for deletion. Hold to open it"
       accessibilityActions={[{ name: 'longpress', label: 'Open' }]}
       onAccessibilityAction={() => onOpen(item.id)}
-      onPress={() => onToggle(item.id)}
-      onLongPress={() => onOpen(item.id)}
       style={{ height }}
       className="m-1 overflow-hidden rounded-lg bg-card active:opacity-70 dark:bg-card-dark"
     >
