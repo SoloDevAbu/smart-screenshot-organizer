@@ -12,6 +12,9 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import expo.modules.kotlin.activityresult.AppContextActivityResultContract
@@ -21,6 +24,7 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -294,9 +298,7 @@ class PrivateVaultModule : Module() {
   private fun writeChecked(vaultKey: ByteArray, id: String, target: Uri) {
     val written = output(target).use { stream ->
       store.copyContent(vaultKey, id, stream).also {
-        // Until then the picture may only be in memory, and an empty battery would lose it. Some
-        // places that a person can choose, such as online storage, have no disk to wait for.
-        runCatching { (stream as? FileOutputStream)?.fd?.sync() }
+        if (stream is FileOutputStream) waitForDisk(stream.fd)
       }
     }
     val digest = sha256()
@@ -305,6 +307,16 @@ class PrivateVaultModule : Module() {
       while (stream.read(buffer) >= 0) { /* Only computes the hash. */ }
     }
     if (!digest.digest().contentEquals(written)) throw IOException("The picture was not saved completely")
+  }
+
+  /** Until then a picture may only be in memory, and an empty battery would lose it. */
+  private fun waitForDisk(file: FileDescriptor) {
+    try {
+      Os.fsync(file)
+    } catch (error: ErrnoException) {
+      // Some places that a person can choose, such as online storage, have no disk to wait for.
+      if (error.errno != OsConstants.EINVAL && error.errno != OsConstants.EROFS) throw error
+    }
   }
 
   private inline fun deleteOnFailure(target: Uri, body: () -> Unit) {

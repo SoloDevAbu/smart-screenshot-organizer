@@ -1,5 +1,5 @@
-// Tries to reach a server that does not exist, so that scripts/ci/e2e-ios.sh knows what a connection
-// looks like in the simulator's log.
+// Tries to reach a server that does not exist, so that scripts/ci/e2e-ios.sh knows that the
+// simulator's log shows connections.
 #import <Foundation/Foundation.h>
 
 int main(void) {
