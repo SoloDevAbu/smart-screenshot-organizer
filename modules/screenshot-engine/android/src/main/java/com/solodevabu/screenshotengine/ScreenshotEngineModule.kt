@@ -42,6 +42,8 @@ class ScreenshotEngineModule : Module() {
       chooseFolder = registerForActivityResult(ImageSharing.ChooseFolder)
     }
 
+    OnActivityEntersBackground { ScreenshotImageView.forgetThumbnails() }
+
     AsyncFunction("processImage") Coroutine { uri: String ->
       val image = withContext(Dispatchers.Default) {
         ImageProcessor(context).use { it.process(address(uri)) }

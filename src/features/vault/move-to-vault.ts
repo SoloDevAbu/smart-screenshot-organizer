@@ -1,3 +1,4 @@
+import { removeScreenshots } from '@/db/remove-screenshots';
 import { getScreenshot } from '@/db/screenshots';
 import { ScreenshotStatus, type Database, type ScreenshotRow } from '@/db/types';
 import { reloadLibrary } from '@/features/library/library-store';
@@ -26,7 +27,7 @@ const UNSURE =
 /** Finishes the move if the photo is gone. Resolves with false if it is still there. */
 async function forgetIfGone(db: Database, row: Original): Promise<boolean> {
   if ((await findLeft([row])).length > 0) return false;
-  await db.write((tx) => tx.runAsync('DELETE FROM screenshots WHERE id = ?', [row.id]));
+  await db.write((tx) => removeScreenshots(tx, 'id = ?', [row.id]));
   await reloadLibrary(db).catch(() => undefined);
   return true;
 }

@@ -1,5 +1,8 @@
 /** @jest-environment node */
+import { AppState } from 'react-native';
+
 import {
+  cancelBackgroundWork,
   drainResults,
   hasQueuedWork,
   ONLY_IN_CLOUD,
@@ -17,7 +20,7 @@ import { EMPTY_REQUEST, search } from '@/features/search/search';
 import { getPhotoAccess } from '@/features/library/access';
 import { openTestDatabase } from '@/test/node-database';
 
-import { catchUp, indexNewScreenshots, startIndexing } from './catch-up';
+import { catchUp, continueInBackground, indexNewScreenshots, startIndexing } from './catch-up';
 import { useIndexProgress } from './progress';
 
 jest.mock('@/features/library/access', () => ({
@@ -160,11 +163,74 @@ it('tries images that were only in iCloud again after a restart', async () => {
   expect(await found('back')).toEqual([1]);
 });
 
-it('still indexes now when background work cannot be scheduled', async () => {
+it('tries images that are only in iCloud again at most once a day', async () => {
   await add(1);
-  jest.mocked(scheduleBackgroundWork).mockRejectedValueOnce(new Error('not permitted'));
+  const readAgain = jest.fn((item: QueueItem): IndexResult => ({
+    id: item.id,
+    stamp: item.stamp,
+    error: ONLY_IN_CLOUD,
+  }));
+  readImage = readAgain;
+  await catchUp(db);
   await startIndexing(db);
-  expect(await found('text')).toEqual([1]);
+  expect(readAgain).toHaveBeenCalledTimes(2);
+  await startIndexing(db);
+  expect(readAgain).toHaveBeenCalledTimes(2);
+  const later = Date.now() + 25 * 60 * 60 * 1000;
+  jest.spyOn(Date, 'now').mockReturnValue(later);
+  await startIndexing(db);
+  jest.mocked(Date.now).mockRestore();
+  expect(readAgain).toHaveBeenCalledTimes(3);
+  // The clock was wrong before.
+  await startIndexing(db);
+  expect(readAgain).toHaveBeenCalledTimes(4);
+});
+
+describe('while the app is away', () => {
+  const original = AppState.currentState;
+  const setState = (state: typeof original) => {
+    AppState.currentState = state;
+  };
+  beforeEach(() => {
+    jest.mocked(scheduleBackgroundWork).mockClear();
+    jest.mocked(cancelBackgroundWork).mockClear();
+  });
+  afterEach(() => setState(original));
+
+  it('lets the system go on, and goes on itself afterwards', async () => {
+    await add(45);
+    const finishBatch = jest.mocked(processPending).getMockImplementation()!;
+    jest.mocked(processPending).mockImplementationOnce(async (limit) => {
+      setState('background');
+      return finishBatch(limit);
+    });
+    await catchUp(db);
+    expect((await found('text')).length).toBe(20);
+    expect(scheduleBackgroundWork).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+
+    setState('active');
+    await catchUp(db);
+    expect((await found('text')).length).toBe(45);
+    expect(cancelBackgroundWork).toHaveBeenCalledTimes(1);
+    await catchUp(db);
+    expect(cancelBackgroundWork).toHaveBeenCalledTimes(1);
+  });
+
+  it('never wakes the app when everything is read', async () => {
+    await add(1);
+    await catchUp(db);
+    await continueInBackground();
+    expect(scheduleBackgroundWork).not.toHaveBeenCalled();
+  });
+
+  it('keeps what it has read when background work cannot be scheduled', async () => {
+    await add(25);
+    setState('background');
+    jest.mocked(scheduleBackgroundWork).mockRejectedValueOnce(new Error('not permitted'));
+    await catchUp(db);
+    expect((await found('text')).length).toBe(20);
+  });
 });
 
 it('never saves the same page of results twice at once', async () => {

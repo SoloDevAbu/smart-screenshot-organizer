@@ -214,7 +214,7 @@ export function SearchView() {
         subscribeToChanges(() => void refresh()),
         // Screenshots were added to or removed from the phone.
         useLibrary.subscribe((now, before) => {
-          if (now.items !== before.items) void refresh();
+          if (now.revision !== before.revision) void refresh();
         }),
       ];
       return () => {

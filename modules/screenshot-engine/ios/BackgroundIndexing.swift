@@ -7,11 +7,18 @@ enum BackgroundIndexing {
   private static let identifier = "com.solodevabu.screenshotorganizer.indexing"
   private static let enabledKey = "screenshot-engine.background"
 
+  /// Between two runs in a row, because one run can use the phone for minutes.
+  private static let pause: TimeInterval = 6 * 60 * 60
+
   static func register() {
     BGTaskScheduler.shared.register(
       forTaskWithIdentifier: identifier, using: DispatchQueue.global(qos: .utility)
     ) { task in
-      if UserDefaults.standard.bool(forKey: enabledKey) { try? submit() }
+      // With nothing left to read, iOS does not have to wake the app again.
+      let hasWork = (try? WorkQueue.shared().hasWork()) ?? false
+      if hasWork, UserDefaults.standard.bool(forKey: enabledKey) {
+        try? submit(after: pause)
+      }
       let completion = Completion(task)
       // Answers at once, even if the open app is still working: iOS kills apps that are late.
       task.expirationHandler = { completion.finish(success: false) }
@@ -29,7 +36,8 @@ enum BackgroundIndexing {
 
   static func schedule() throws {
     UserDefaults.standard.set(true, forKey: enabledKey)
-    try submit()
+    // As soon as iOS likes. A wait would start again with every visit to the app, and never end.
+    try submit(after: nil)
   }
 
   static func cancel() {
@@ -37,11 +45,11 @@ enum BackgroundIndexing {
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
   }
 
-  private static func submit() throws {
+  private static func submit(after delay: TimeInterval?) throws {
     let request = BGProcessingTaskRequest(identifier: identifier)
     request.requiresNetworkConnectivity = false
     request.requiresExternalPower = false
-    request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
+    request.earliestBeginDate = delay.map { Date(timeIntervalSinceNow: $0) }
     do {
       try BGTaskScheduler.shared.submit(request)
     } catch BGTaskScheduler.Error.unavailable {

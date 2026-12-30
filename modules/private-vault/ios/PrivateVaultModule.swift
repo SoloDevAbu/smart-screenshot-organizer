@@ -44,6 +44,8 @@ public class PrivateVaultModule: Module {
       lockObserver = NotificationCenter.default.addObserver(
         forName: VaultSession.didLock, object: nil, queue: nil
       ) { [weak self] _ in self?.sendEvent("onLock") }
+      // What is left when iOS ended the app during an export or a restore.
+      queue.async(execute: Self.removeBackupCopies)
     }
     OnDestroy {
       VaultSession.lock()
@@ -169,6 +171,8 @@ public class PrivateVaultModule: Module {
       }
     }.runOnQueue(.main)
 
+    AsyncFunction("discardBackup") { Self.removeBackupCopies() }.runOnQueue(queue)
+
     AsyncFunction("restoreBackup") { (uri: String, code: String) -> [String: Int] in
       guard let url = URL(string: uri), url.isFileURL else {
         throw vaultError("ERR_VAULT_STORAGE", "The file is not available")
@@ -195,6 +199,17 @@ public class PrivateVaultModule: Module {
       Prop("itemId") { (view: VaultImageView, id: String) in view.itemId = id }
       Prop("isFull") { (view: VaultImageView, isFull: Bool) in view.isFull = isFull }
       OnViewDidUpdateProps { (view: VaultImageView) in view.update() }
+    }
+  }
+
+  /// Backups on their way out, and the copies that iOS makes of chosen files in a folder of its own.
+  /// They are encrypted, but can be as large as the whole vault.
+  private static func removeBackupCopies() {
+    let files = FileManager.default
+    let folder = files.temporaryDirectory
+    for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? []
+    where name.hasSuffix(".ssovault") || name.hasSuffix("-Inbox") {
+      try? files.removeItem(at: folder.appendingPathComponent(name))
     }
   }
 

@@ -18,11 +18,17 @@ type Row = { month: string } | ScreenshotListItem;
 
 export function withMonths(items: readonly ScreenshotListItem[]): Row[] {
   const rows: Row[] = [];
-  let month = '';
+  let start = 0;
+  let end = 0;
   for (const item of items) {
-    const next = formatMonth(item.taken_at);
-    if (next !== month) rows.push({ month: next });
-    month = next;
+    const time = item.taken_at;
+    // Writing a date is slow on phones, so it happens once for each month and not for each item.
+    if (time < start || time >= end) {
+      const date = new Date(time);
+      start = new Date(date.getFullYear(), date.getMonth(), 1).getTime();
+      end = new Date(date.getFullYear(), date.getMonth() + 1, 1).getTime();
+      rows.push({ month: formatMonth(time) });
+    }
     rows.push(item);
   }
   return rows;

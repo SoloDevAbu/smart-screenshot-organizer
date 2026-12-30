@@ -10,7 +10,7 @@ const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
   [ScreenshotStatus.Indexed]: 'No text was found in this screenshot.',
   [ScreenshotStatus.Failed]: 'This image could not be read.',
   [ScreenshotStatus.OnlyInCloud]:
-    'iOS does not hand over this screenshot yet, usually because it is only in iCloud. The app tries again each time it starts.',
+    'iOS does not hand over this screenshot yet, usually because it is only in iCloud. The app tries again when it starts, at most once a day.',
 };
 
 /** The recognized text, with a button to copy all of it. Parts can be selected by hand. */

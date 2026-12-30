@@ -93,7 +93,7 @@ export function watchReminders(): () => void {
   });
   // Deleting a screenshot also deletes its reminders, wherever in the app that happens.
   const stopLibrary = useLibrary.subscribe((now, before) => {
-    if (now.items !== before.items) refresh();
+    if (now.revision !== before.revision) refresh();
   });
   return () => {
     app.remove();

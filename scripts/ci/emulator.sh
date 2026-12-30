@@ -50,3 +50,10 @@ for scale in window_animation_scale transition_animation_scale animator_duration
   adb shell settings put global $scale 0
 done
 adb shell svc power stayon true
+
+# What the app's scheduled background work waits for. Empty when nothing is scheduled.
+background_constraints() {
+  adb shell dumpsys jobscheduler "$APP_ID" > "$RESULTS/jobs.txt"
+  sed '/^ *Active jobs:/,$d' "$RESULTS/jobs.txt" |
+    grep -A12 "Service: $APP_ID/androidx.work" | grep -m1 'Required constraints:' || true
+}

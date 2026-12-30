@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
+  addListener,
   getPermissionsAsync,
   presentPermissionsPicker,
   requestPermissionsAsync,
 } from 'expo-media-library';
+import { AppState } from 'react-native';
 
 import { getLibraryState, listImported, listScreenshots, shareImages } from '@engine';
 import { migrate } from '@/db/migrations';
@@ -12,7 +14,8 @@ import { listMemberships } from '@/features/collections/groups';
 import { openTestDatabase } from '@/test/node-database';
 
 import { LibraryScreen } from './library-screen';
-import { refreshLibrary, useLibrary } from './library-store';
+import { loadMore, refreshLibrary, useLibrary } from './library-store';
+import { withMonths } from './screenshot-grid';
 
 jest.mock('expo-media-library', () => ({
   getPermissionsAsync: jest.fn(),
@@ -35,7 +38,11 @@ const december = new Date(2026, 11, 28, 18, 10).getTime();
 const november = new Date(2026, 10, 2, 9, 0).getTime();
 
 let close: () => void;
+/** What the phone calls when its photos change. The app listens only once. */
+let reportChange: () => void;
 beforeEach(async () => {
+  const listener = jest.mocked(addListener).mock.lastCall?.[0] as (() => void) | undefined;
+  if (listener) reportChange = listener;
   jest.clearAllMocks();
   useLibrary.setState({ access: null, items: [], isReady: false, hasFailed: false });
   const opened = await openTestDatabase();
@@ -111,6 +118,69 @@ it('reads the photo library again only after a change', async () => {
   jest.mocked(getLibraryState).mockResolvedValue('two');
   await refreshLibrary();
   expect(listScreenshots).toHaveBeenCalledTimes(2);
+});
+
+it('looks at the photos once after several reports of a change, and not while it is away', async () => {
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
+  jest.mocked(getLibraryState).mockResolvedValue(null);
+  await refreshLibrary();
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+  const original = AppState.currentState;
+  try {
+    for (let i = 0; i < 5; i += 1) reportChange();
+    await jest.advanceTimersByTimeAsync(5_000);
+    AppState.currentState = 'background';
+    reportChange();
+    await jest.advanceTimersByTimeAsync(5_000);
+  } finally {
+    AppState.currentState = original;
+    jest.useRealTimers();
+  }
+  await waitFor(() => expect(listScreenshots).toHaveBeenCalledTimes(2));
+});
+
+it('does not count scrolling as a change of the library', async () => {
+  jest.mocked(getPermissionsAsync).mockResolvedValue(permission(true, 'all'));
+  jest.mocked(listScreenshots).mockResolvedValue({
+    items: JSON.stringify(
+      Array.from({ length: 300 }, (_, i) => [`${i}`, december - i, 1, 1080, 2400, 10, '']),
+    ),
+    volumes: [''],
+    index: 'a',
+  });
+  await refreshLibrary();
+  const { revision, items } = useLibrary.getState();
+  expect(items).toHaveLength(120);
+  await loadMore();
+  expect(useLibrary.getState()).toMatchObject({ revision });
+  expect(useLibrary.getState().items).toHaveLength(240);
+  await refreshLibrary();
+  expect(useLibrary.getState().revision).toBe(revision);
+});
+
+it('puts one title above each month', () => {
+  const times = [
+    new Date(2027, 0, 1, 0, 0).getTime(),
+    new Date(2026, 11, 31, 23, 59).getTime(),
+    new Date(2026, 11, 1, 0, 0).getTime(),
+    new Date(2026, 10, 30, 23, 59).getTime(),
+    new Date(2025, 10, 30).getTime(),
+    0,
+  ];
+  const rows = withMonths(times.map((taken_at, id) => ({ id, taken_at }) as never));
+  expect(rows.map((row) => ('month' in row ? row.month : row.id))).toEqual([
+    'January 2027',
+    0,
+    'December 2026',
+    1,
+    2,
+    'November 2026',
+    3,
+    'November 2025',
+    4,
+    new Date(0).getFullYear() === 1970 ? 'January 1970' : 'December 1969',
+    5,
+  ]);
 });
 
 it('offers a new selection when only some photos are shared', async () => {

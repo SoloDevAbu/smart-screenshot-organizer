@@ -1,3 +1,4 @@
+import { removeScreenshots } from './remove-screenshots';
 import type { Database } from './types';
 
 /**
@@ -10,9 +11,9 @@ export async function syncImported(
   items: string,
 ): Promise<{ added: number; removed: number }> {
   return db.write(async (tx) => {
-    const { changes: removed } = await tx.runAsync(
-      `DELETE FROM screenshots WHERE asset_id IS NULL
-         AND uri NOT IN (SELECT value ->> 0 FROM json_each(?))`,
+    const removed = await removeScreenshots(
+      tx,
+      'asset_id IS NULL AND uri NOT IN (SELECT value ->> 0 FROM json_each(?))',
       [items],
     );
     const { changes: added } = await tx.runAsync(

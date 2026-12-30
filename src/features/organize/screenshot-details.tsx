@@ -33,7 +33,7 @@ export function ScreenshotDetails({ id }: { id: number }) {
   const [isChanging, setIsChanging] = useState(false);
 
   /** Changes after batch actions, which can also change this screenshot's category. */
-  const items = useLibrary((state) => state.items);
+  const library = useLibrary((state) => state.revision);
 
   const load = useCallback(async () => getScreenshotFacts(await getDatabase(), id), [id]);
 
@@ -48,7 +48,7 @@ export function ScreenshotDetails({ id }: { id: number }) {
     return () => {
       isCurrent = false;
     };
-  }, [load, items]);
+  }, [load, library]);
 
   const choose = async (category: Category | null) => {
     try {

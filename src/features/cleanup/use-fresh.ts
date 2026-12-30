@@ -18,7 +18,7 @@ interface Fresh<T> {
  * changed. While text is being read, that would be every few seconds, so it waits until the end.
  */
 export function useFresh<T>(load: (db: Database) => Promise<T>): Fresh<T> {
-  const items = useLibrary((state) => state.items);
+  const library = useLibrary((state) => state.revision);
   const isReading = useIndexProgress((state) => state.remaining > 0);
   const [value, setValue] = useState<T | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
@@ -47,7 +47,7 @@ export function useFresh<T>(load: (db: Database) => Promise<T>): Fresh<T> {
       };
       // Not used inside: a change of these means that the library is different now.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [reload, items, isReading]),
+    }, [reload, library, isReading]),
   );
 
   return { value, hasFailed, reload };

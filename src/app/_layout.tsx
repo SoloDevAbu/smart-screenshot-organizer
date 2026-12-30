@@ -17,7 +17,7 @@ const DARK = { ...DarkTheme, colors: { ...DarkTheme.colors, background: '#111318
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const { status, start, resume } = useDatabaseStatus();
+  const { status, start, resume, leave } = useDatabaseStatus();
   const isDark = useColorScheme() === 'dark';
 
   useEffect(() => {
@@ -27,9 +27,10 @@ export default function RootLayout() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') void resume();
+      if (state === 'background') void leave();
     });
     return () => subscription.remove();
-  }, [resume]);
+  }, [resume, leave]);
 
   useEffect(() => {
     if (status !== 'opening') SplashScreen.hide();

@@ -17,6 +17,7 @@ import {
   loadReview,
   REVIEW_LIMIT,
 } from './review';
+import { candidates } from './sections';
 
 jest.mock('@/features/library/library-store', () => {
   const state = { access: 'all', hasFailed: false };
@@ -202,6 +203,14 @@ describe('other suggestions', () => {
       (1, 'date', '2026-12-01T10:30', ''), (1, 'date', '2026-12-05', ''), (1, 'url', 'https://a', ''),
       (2, 'date', '2026-12-01', ''), (2, 'date', '2027-01-15', ''), (4, 'date', '2026-12-01', ''), (3, 'date', '2026-08-15', '')`);
     expect(await idsOf('trips')).toEqual([[1]]);
+    // Not the index of all dates: with 10,000 screenshots, that made this screen take seconds.
+    const { where, params } = candidates('trips', NOW);
+    const plan = await db.getAllAsync<{ detail: string }>(
+      `EXPLAIN QUERY PLAN SELECT count(*) FROM screenshots s WHERE ${where}`,
+      params,
+    );
+    const steps = plan.map((step) => step.detail).filter((step) => step.startsWith('SEARCH e '));
+    expect(steps).toEqual(['SEARCH e USING INDEX entities_screenshot (screenshot_id=?)']);
   });
 
   it('finds old and large ones, but nothing in use, and selects nothing', async () => {

@@ -17,8 +17,8 @@ export const subscribeToChanges = (listener: () => void) => useRevision.subscrib
 /** A value that is different whenever collections, tags or the library have changed. */
 export function useChanges() {
   const revision = useRevision((state) => state.revision);
-  const items = useLibrary((state) => state.items);
-  return { revision, items };
+  const library = useLibrary((state) => state.revision);
+  return { revision, library };
 }
 
 /**
@@ -26,7 +26,7 @@ export function useChanges() {
  * stay the same function between renders.
  */
 export function useLive<T>(load: (db: Reader) => Promise<T>): T | undefined {
-  const { revision, items } = useChanges();
+  const { revision, library } = useChanges();
   const [answer, setAnswer] = useState<T>();
   useEffect(() => {
     let isCurrent = true;
@@ -40,6 +40,6 @@ export function useLive<T>(load: (db: Reader) => Promise<T>): T | undefined {
     return () => {
       isCurrent = false;
     };
-  }, [load, revision, items]);
+  }, [load, revision, library]);
   return answer;
 }

@@ -13,7 +13,7 @@ import { useLibrary } from './library-store';
  */
 export function useScreenshot(id: number): ScreenshotRow | null | undefined {
   const revision = useIndexProgress((state) => state.revision);
-  const items = useLibrary((state) => state.items);
+  const library = useLibrary((state) => state.revision);
   const [row, setRow] = useState<ScreenshotRow | null>();
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function useScreenshot(id: number): ScreenshotRow | null | undefined {
     return () => {
       isCurrent = false;
     };
-  }, [id, revision, items]);
+  }, [id, revision, library]);
 
   return row;
 }
