@@ -8,7 +8,6 @@ env:
   EXPO_NO_TELEMETRY: 1
 jobs:
   probe:
-    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -32,6 +31,8 @@ jobs:
           key: gradle-${{ hashFiles('package-lock.json', 'modules/*/android/build.gradle') }}
           restore-keys: gradle-
       - run: scripts/ci/build-android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'apk-${{ matrix.version }}', path: build/app.apk, retention-days: 1 }
       - run: scripts/ci/check-permissions.sh build/app.apk
       - run: scripts/ci/probe-google.sh build/app.apk
         timeout-minutes: 20
@@ -40,6 +41,7 @@ jobs:
         with: { name: 'probe-${{ matrix.version }}', path: build/results, retention-days: 3 }
 
   probe-ios:
+    if: ${{ false }}
     runs-on: macos-26
     timeout-minutes: 80
     steps:

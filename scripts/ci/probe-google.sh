@@ -11,6 +11,7 @@ adb shell mkdir -p /sdcard/Pictures/Screenshots
 adb push .maestro/media/. /sdcard/Pictures/Screenshots/
 adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
 for p in READ_MEDIA_IMAGES READ_MEDIA_VISUAL_USER_SELECTED; do adb shell pm grant "$APP_ID" android.permission.$p; done
+set +e +o pipefail
 adb logcat -G 16M; adb logcat -c
 adb shell am start -W -n "$APP_ID/.MainActivity"
 ( for i in $(seq 90); do adb shell "dumpsys activity services com.google.android.gms | grep -E 'ServiceRecord|ConnectionRecord.*' ; dumpsys activity providers com.google.android.gms | grep -E '$APP_ID'" ; sleep 1; done ) > "$RESULTS/polls.txt" 2>&1 &
