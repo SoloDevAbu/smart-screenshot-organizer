@@ -4,15 +4,23 @@ step() { echo "$(date -u +%T) $*"; }
 limit() { perl -e 'alarm shift; exec @ARGV or die' "$@"; }
 # Only for preparing the simulator, which can hang on a busy Mac. Tests get no second try.
 twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
+# Parts of iOS that nothing here uses, and that kept GitHub's Macs too busy for the tests. Then Photos
+# answered no app and taps came late. The service for push messages wrote 2,000 lines a second into the
+# log. The others look for faces and moments in the test images.
+unneeded=(com.apple.apsd com.apple.photoanalysisd com.apple.mediaanalysisd)
 # Usually takes 2 minutes, but busy Macs have needed 9.
 start_simulator() {
   limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
-  # Photos otherwise looks for faces and moments in the test images. That took more than two of the
-  # Mac's three processors for minutes, and Photos then answered no app and taps came late.
-  xcrun simctl boot "$device" --disabledJob=com.apple.mediaanalysisd \
-    --disabledJob=com.apple.photoanalysisd
+  xcrun simctl boot "$device" "${unneeded[@]/#/--disabledJob=}" || return 1
   # It prints its progress several times a second.
-  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
+  limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt" || return 1
+  local job
+  # Those that started anyway.
+  for job in "${unneeded[@]}"; do
+    limit 60 xcrun simctl spawn "$device" launchctl bootout "system/$job" 2> /dev/null || true
+  done
+  limit 60 xcrun simctl spawn "$device" launchctl list |
+    awk '$1 ~ /^[0-9]+$/ && /com.apple.(apsd|photoanalysisd|mediaanalysisd)$/ { print "Still running: " $3 }' || true
 }
 
 busy() {
@@ -27,6 +35,7 @@ settle() {
   while load=$(sysctl -n vm.loadavg | awk '{ print int($2) }') && [ "$load" -ge 30 ] &&
     [ $((SECONDS - start)) -lt 240 ]; do sleep 5; done
   step "Waited $((SECONDS - start)) s for the simulator to calm down. The load is $load"
+  if [ "$load" -ge 30 ]; then busy; fi
 }
 
 device=$(xcrun simctl list devices available --json |
