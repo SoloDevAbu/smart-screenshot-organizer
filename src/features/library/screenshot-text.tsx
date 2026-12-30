@@ -1,9 +1,9 @@
-import { setStringAsync } from 'expo-clipboard';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { announce, Body, Button, Card } from '@/components/ui';
 import { ScreenshotStatus, type ScreenshotRow } from '@/db/types';
+import { copyText } from '@/lib/copy';
 
 const WITHOUT_TEXT: Record<ScreenshotStatus, string> = {
   [ScreenshotStatus.Pending]: 'Not read yet. The app is working through your screenshots.',
@@ -18,7 +18,7 @@ export function ScreenshotText({ row }: { row: ScreenshotRow }) {
   const [copied, setCopied] = useState<string | null>(null);
 
   const copy = async () => {
-    await setStringAsync(row.text);
+    await copyText(row.text);
     setCopied(row.text);
     announce('Copied');
   };

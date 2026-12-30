@@ -21,6 +21,7 @@ import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.DigestInputStream
@@ -291,7 +292,13 @@ class PrivateVaultModule : Module() {
 
   /** Writes a decrypted picture and reads it back, because the vault copy is deleted afterwards. */
   private fun writeChecked(vaultKey: ByteArray, id: String, target: Uri) {
-    val written = output(target).use { store.copyContent(vaultKey, id, it) }
+    val written = output(target).use { stream ->
+      store.copyContent(vaultKey, id, stream).also {
+        // Until then the picture may only be in memory, and an empty battery would lose it. Some
+        // places that a person can choose, such as online storage, have no disk to wait for.
+        runCatching { (stream as? FileOutputStream)?.fd?.sync() }
+      }
+    }
     val digest = sha256()
     DigestInputStream(input(target), digest).use { stream ->
       val buffer = ByteArray(VaultFormat.CHUNK)
