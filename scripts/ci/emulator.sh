@@ -1,6 +1,6 @@
 # Starts an Android emulator in airplane mode, and prints its logs if the script fails. Source it
 # after common.sh.
-image="system-images;android-34;${IMAGE_KIND:-default};x86_64"
+image='system-images;android-34;default;x86_64'
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
