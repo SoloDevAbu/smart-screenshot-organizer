@@ -9,6 +9,7 @@ twice limit 240 xcrun simctl install "$device" "$app"
 # iOS recognizes screenshots by a comment inside the file, which these images have.
 date_test_images
 twice limit 240 xcrun simctl addmedia "$device" .maestro/media/*.png
+settle
 # The vault needs Face ID: switch it on, and show the simulator a matching face every second. A small
 # program does it from inside. Starting `notifyutil` each time took up to 19 seconds on a busy Mac,
 # and Face ID can give up before that.
@@ -27,7 +28,8 @@ trap stop_faces EXIT
 show_faces
 step "Running the flows"
 report_failure() {
-  step "Failed"
+  step "Failed. What the Mac was busy with, now and in total"
+  busy
   cat "$RESULTS/faces.txt"
   xcrun simctl io "$device" screenshot "$RESULTS/final-screen.png" || true
   # What every thread of the app is waiting for, in case it is stuck.

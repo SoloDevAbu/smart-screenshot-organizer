@@ -7,9 +7,26 @@ twice() { "$@" || { step "Trying again: $*"; start_simulator; "$@"; }; }
 # Usually takes 2 minutes, but busy Macs have needed 9.
 start_simulator() {
   limit 120 xcrun simctl shutdown "$device" 2> /dev/null || true
-  xcrun simctl boot "$device"
+  # Photos otherwise looks for faces and moments in the test images. That took more than two of the
+  # Mac's three processors for minutes, and Photos then answered no app and taps came late.
+  xcrun simctl boot "$device" --disabledJob=com.apple.mediaanalysisd \
+    --disabledJob=com.apple.photoanalysisd
   # It prints its progress several times a second.
   limit 720 xcrun simctl bootstatus "$device" -b > "$RESULTS/boot.txt"
+}
+
+busy() {
+  uptime
+  ps -Aro %cpu,time,comm | sed -n 1,12p | sed 's| /.*RuntimeRoot| |'
+  ps -Aro time,comm | sort -r | sed -n 1,12p | sed 's| /.*RuntimeRoot| |'
+}
+# A simulator that has just started still sets itself up. Waits until most of that is over, but not
+# for long: the tests can also cope with a slow one.
+settle() {
+  local start=$SECONDS load
+  while load=$(sysctl -n vm.loadavg | awk '{ print int($2) }') && [ "$load" -ge 30 ] &&
+    [ $((SECONDS - start)) -lt 240 ]; do sleep 5; done
+  step "Waited $((SECONDS - start)) s for the simulator to calm down. The load is $load"
 }
 
 device=$(xcrun simctl list devices available --json |
