@@ -21,11 +21,11 @@ export function RecoveryCode({ code }: { code: string }) {
     setCopied(true);
     announce('Copied');
   };
+  // Not selectable: the system's own "Copy" would also offer the code to other devices nearby.
   return (
     <View className="gap-1">
       <Text
         testID="recovery-code"
-        selectable
         className="text-xl font-semibold tracking-wider text-ink dark:text-ink-dark"
       >
         {formatted}

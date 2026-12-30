@@ -1,9 +1,9 @@
-import { setStringAsync } from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Linking, Platform } from 'react-native';
 
 import { addCalendarEvent, CALENDAR_OFF } from '@phone';
 import type { DetectedItem } from '@/features/detection/detect';
+import { copyText } from '@/lib/copy';
 
 import { eventTimes, readMoment } from './moment';
 
@@ -68,12 +68,7 @@ export function actionsFor(
   if (kind === 'date') actions.push(...dateActions(value, screenshotId, now));
   // Dates and prices are copied as the screenshot shows them.
   const text = kind === 'date' || kind === 'price' ? label : value;
-  actions.push({
-    label: 'Copy',
-    run: async () => {
-      await setStringAsync(text);
-    },
-  });
+  actions.push({ label: 'Copy', run: () => copyText(text) });
   return actions;
 }
 

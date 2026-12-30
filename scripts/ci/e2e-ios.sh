@@ -26,6 +26,12 @@ show_faces() {
 }
 trap stop_faces EXIT
 show_faces
+# A small program that connects to nothing, before and after the flows. See the end of this script.
+xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" -fobjc-arc \
+  -framework Foundation -o build/connect scripts/ci/connect.m
+try_connecting() { xcrun simctl spawn "$device" "$PWD/build/connect" || true; }
+started=$(date '+%Y-%m-%d %H:%M:%S')
+try_connecting
 step "Running the flows"
 report_failure() {
   step "Failed. What the Mac was busy with, now and in total"
@@ -85,6 +91,26 @@ step "Taking pictures with the largest text, in dark mode"
 xcrun simctl ui "$device" appearance dark
 xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
 run_with_driver .maestro/last/large-text.yaml || report_failure
+step "Looking for connections to the internet"
+try_connecting
+sleep 3
+# The share extension belongs to the app.
+xcrun simctl spawn "$device" log show --start "$started" --style compact --predicate \
+  'process IN {"ScreenshotOrganizer", "ShareExtension", "connect"} AND
+   subsystem IN {"com.apple.network", "com.apple.CFNetwork"}' > "$RESULTS/network.txt"
+# Every connection gets a number, such as [C1].
+grep -E '\[C[0-9]+' "$RESULTS/network.txt" > "$RESULTS/connections.txt" || true
+# The log must show both tries of the other program, or this check would prove nothing.
+tries=$(grep -oE ' connect\[[0-9]+' "$RESULTS/connections.txt" | sort -u | wc -l)
+if [ "$tries" -lt 2 ]; then
+  echo "::error::The log shows $((tries)) of 2 known connections, so it may miss those of the app"
+  cut -c1-300 "$RESULTS/network.txt" | head -40
+  exit 1
+fi
+if grep -vE ' connect\[[0-9]+' "$RESULTS/connections.txt" | cut -c1-300 | head -40 | grep .; then
+  echo "::error::The app connected to something"
+  exit 1
+fi
 log_images
 check_viewer_image
 step "Looking for the moved screenshot in the app's files"
