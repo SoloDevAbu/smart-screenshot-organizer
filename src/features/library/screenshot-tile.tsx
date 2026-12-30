@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { NativeImage } from '@engine';
 import type { ScreenshotListItem } from '@/db/screenshots';
 import { formatDateTime } from '@/lib/format';
+import { useHold } from '@/lib/use-hold';
 
 interface Props {
   item: ScreenshotListItem;
@@ -26,14 +27,17 @@ export const ScreenshotTile = memo(function ScreenshotTile({
   const isSelecting = isSelected !== undefined;
   const isFavorite = item.is_favorite === 1;
   const open = () => router.push({ pathname: '/screenshot/[id]', params: { id: item.id } });
+  const press = useHold(
+    isSelecting ? () => onToggle?.(item.id) : open,
+    onToggle ? () => onToggle(item.id) : undefined,
+  );
   return (
     <Pressable
+      {...press}
       testID="screenshot-tile"
       accessibilityRole={isSelecting ? 'checkbox' : 'imagebutton'}
       accessibilityState={isSelecting ? { checked: isSelected } : undefined}
       accessibilityLabel={`Screenshot, ${formatDateTime(item.taken_at)}${isFavorite ? ', favorite' : ''}`}
-      onPress={isSelecting ? () => onToggle?.(item.id) : open}
-      onLongPress={onToggle ? () => onToggle(item.id) : undefined}
       style={{ height }}
       className="m-px overflow-hidden bg-card active:opacity-70 dark:bg-card-dark"
     >
