@@ -135,15 +135,18 @@ class ScreenshotImageView(context: Context, appContext: AppContext) : ExpoView(c
     bitmap = null
   }
 
-  private companion object {
-    /** About two screens of thumbnails, so that scrolling back does not flicker. */
-    const val CACHE_BYTES = 16 * 1024 * 1024
+  companion object {
+    /** Gives back the memory while nobody looks. What is on the screen stays. */
+    fun forgetThumbnails() = thumbnails.evictAll()
 
-    val thumbnails = object : LruCache<Any, Bitmap>(CACHE_BYTES) {
+    /** About two screens of thumbnails, so that scrolling back does not flicker. */
+    private const val CACHE_BYTES = 16 * 1024 * 1024
+
+    private val thumbnails = object : LruCache<Any, Bitmap>(CACHE_BYTES) {
       override fun sizeOf(key: Any, value: Bitmap) = value.allocationByteCount
     }
 
     /** Few at a time, which keeps memory low and leaves the processor to scrolling. */
-    val decoding = Dispatchers.IO.limitedParallelism(3)
+    private val decoding = Dispatchers.IO.limitedParallelism(3)
   }
 }

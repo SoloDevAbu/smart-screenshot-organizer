@@ -1,5 +1,6 @@
 import type { PhoneListing } from '@engine';
 
+import { removeScreenshots } from './remove-screenshots';
 import { getSetting } from './settings';
 import type { Database } from './types';
 
@@ -97,9 +98,9 @@ export async function syncLibrary(db: Database, listing: Listing): Promise<SyncR
     // gone. A new index can be incomplete at first, and a memory card can come back.
     const deleted =
       isEverythingShared && !isRebuilt
-        ? await run(
-            `DELETE FROM screenshots
-             WHERE ${isMissing} AND volume IN (SELECT value FROM json_each(?))`,
+        ? await removeScreenshots(
+            tx,
+            `${isMissing} AND volume IN (SELECT value FROM json_each(?))`,
             [JSON.stringify(volumes)],
           )
         : 0;

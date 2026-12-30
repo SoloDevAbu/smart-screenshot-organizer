@@ -4,7 +4,15 @@ import { Alert } from 'react-native';
 
 import { Body } from '@/components/ui';
 
-import { CODE, exportBackup, item, resetVault, setScreenProtected, vault } from './fake-vault';
+import {
+  CODE,
+  discardBackup,
+  exportBackup,
+  item,
+  resetVault,
+  setScreenProtected,
+  vault,
+} from './fake-vault';
 import { VaultGate } from './vault-gate';
 import { VaultGrid } from './vault-grid';
 import { VaultOptions } from './vault-options';
@@ -186,4 +194,13 @@ it('restores a backup, although choosing the file locks the vault', async () => 
     ),
   );
   expect(useVault.getState()).toMatchObject({ backupUri: null, items: [{ id: 'restored' }] });
+});
+
+it('does not keep the copy of a backup that is not restored', async () => {
+  resetVault({ exists: true });
+  await open(<VaultOptions />);
+  await press('Restore a backup');
+  expect(discardBackup).not.toHaveBeenCalled();
+  await act(async () => useVault.getState().cancelRestore());
+  expect(discardBackup).toHaveBeenCalledTimes(1);
 });

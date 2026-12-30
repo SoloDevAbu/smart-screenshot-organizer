@@ -1,5 +1,5 @@
 import { addListener } from 'expo-media-library';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { getLibraryState, listImported, listScreenshots as listOnPhone } from '@engine';
@@ -30,6 +30,11 @@ interface Library {
   /** `null` until it is known. */
   access: PhotoAccess | null;
   items: ScreenshotListItem[];
+  /**
+   * Goes up when the library itself has changed. Watch this and not `items` to load something again:
+   * `items` also changes with every page while the person scrolls.
+   */
+  revision: number;
   /** False until the phone's photos were compared with the library for the first time. */
   isReady: boolean;
   hasFailed: boolean;
@@ -39,6 +44,7 @@ interface Library {
 export const useLibrary = create<Library>(() => ({
   access: null,
   items: [],
+  revision: 0,
   isReady: false,
   hasFailed: false,
 }));
@@ -50,7 +56,8 @@ export const getShown = (): Shown =>
 /** Loads again as many as are shown now, so that the scroll position stays valid. */
 export async function reloadLibrary(db: Database): Promise<void> {
   const limit = Math.max(PAGE, useLibrary.getState().items.length);
-  useLibrary.setState({ items: await listScreenshots(db, limit, undefined, getShown()) });
+  const items = await listScreenshots(db, limit, undefined, getShown());
+  useLibrary.setState(({ revision }) => ({ items, revision: revision + 1 }));
 }
 
 export const loadMore = coalesce(async () => {
@@ -80,6 +87,19 @@ async function sync(db: Database, access: PhotoAccess): Promise<boolean> {
   if (result.hasChanged || hasFailed) await reloadLibrary(db);
   await setSetting(db, LAST_STATE, state);
   return result.needsIndexing || hasFailed;
+}
+
+/** One new photo is reported several times within a moment. */
+const CHANGE_PAUSE_MS = 1000;
+let changeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Looks again soon. While the app is away it does nothing: coming back looks again anyway. */
+function onPhotosChanged(): void {
+  if (AppState.currentState === 'background') return;
+  changeTimer ??= setTimeout(() => {
+    changeTimer = undefined;
+    void refreshLibrary();
+  }, CHANGE_PAUSE_MS);
 }
 
 let isListening = false;
@@ -113,7 +133,12 @@ export const refreshLibrary = coalesce(async () => {
       isSameView && before.items.length > 0
         ? before.items
         : await listScreenshots(db, PAGE, undefined, canSeePhotos(access) ? 'all' : 'imported');
-    useLibrary.setState({ access, items });
+    const isDifferent = !isSameView || items.length !== before.items.length;
+    useLibrary.setState(({ revision }) => ({
+      access,
+      items,
+      revision: isDifferent ? revision + 1 : revision,
+    }));
     // A problem with these must not keep the photos away. It is reported at the end.
     const problem = await receiveImported(db).then(
       () => null,
@@ -126,7 +151,7 @@ export const refreshLibrary = coalesce(async () => {
     }
     if (!isListening) {
       isListening = true;
-      addListener(() => void refreshLibrary());
+      addListener(onPhotosChanged);
     }
     const needsIndexing = await sync(db, access);
     useLibrary.setState({ isReady: true, hasFailed: problem !== null });

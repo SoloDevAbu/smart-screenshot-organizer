@@ -76,7 +76,7 @@ function titleOf(source: AlbumSource, group: Group | null): string {
 function AlbumView({ source }: { source: AlbumSource }) {
   const [album] = useState(() => createAlbum(source));
   const { items, isLoaded, hasFailed, reload, loadMore } = useStore(album);
-  const { revision, items: library } = useChanges();
+  const { revision, library } = useChanges();
   const selection = useSelection();
   useEffect(() => {
     void reload();

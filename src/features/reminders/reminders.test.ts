@@ -83,7 +83,7 @@ it('forgets the reminders of a deleted screenshot, and keeps those of a hidden o
       'DELETE FROM screenshots WHERE id = 1; UPDATE screenshots SET is_available = 0 WHERE id = 2',
     ),
   );
-  useLibrary.setState({ items: [] });
+  useLibrary.setState({ revision: 1 });
   await refreshReminders();
   expect(send).toHaveBeenLastCalledWith([expect.objectContaining({ text: 'two' })]);
   stop();

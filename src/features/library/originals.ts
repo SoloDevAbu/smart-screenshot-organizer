@@ -2,6 +2,7 @@ import { Asset } from 'expo-media-library';
 import { Alert, Platform } from 'react-native';
 
 import { deleteImported, findExisting, getImportedFile, listImported } from '@engine';
+import { removeScreenshots } from '@/db/remove-screenshots';
 import type { Original } from '@/db/screenshots';
 import type { Database } from '@/db/types';
 
@@ -90,7 +91,7 @@ export async function deleteScreenshots(
 /** Removes everything the app knows about images that are gone. */
 async function forget(db: Database, rows: readonly Original[]): Promise<void> {
   await db.write((tx) =>
-    tx.runAsync('DELETE FROM screenshots WHERE id IN (SELECT value FROM json_each(?))', [
+    removeScreenshots(tx, 'id IN (SELECT value FROM json_each(?))', [
       JSON.stringify(rows.map((row) => row.id)),
     ]),
   );

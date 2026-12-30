@@ -83,6 +83,6 @@ The share extension adds images from other apps' share sheets to the library. It
 The private vault is under Collections. It needs a device passcode and uses Face ID or Touch ID.
 
 Photo access: the app finds screenshots by their type in the photo library and opens only those. It also works if only some photos are shared.
-Background processing (BGProcessingTask): continues reading the text of screenshots that the open app has found. Everything is processed on the device.
+Background processing (BGProcessingTask): continues reading the text of screenshots that the open app has found. It is requested only while some are left to read. Everything is processed on the device.
 Encryption: the vault uses AES-GCM and HKDF from Apple's CryptoKit. The app contains no encryption of its own.
 ```

@@ -2,13 +2,14 @@ import { create } from 'zustand';
 
 import { getDatabase } from '@/db/database';
 import { DatabaseTooNewError } from '@/db/migrations';
-import { catchUp, startIndexing } from '@/features/indexing/catch-up';
+import { catchUp, continueInBackground, startIndexing } from '@/features/indexing/catch-up';
 import { refreshLibrary } from '@/features/library/library-store';
 
 interface DatabaseStatus {
   status: 'opening' | 'ready' | 'failed' | 'too-new';
   start: () => Promise<void>;
   resume: () => Promise<void>;
+  leave: () => Promise<void>;
 }
 
 /** Whether the library is usable. Nothing is shown before it is open and upgraded. */
@@ -31,4 +32,6 @@ export const useDatabaseStatus = create<DatabaseStatus>((set, get) => ({
     void refreshLibrary();
     await catchUp(await getDatabase()).catch(() => undefined);
   },
+  /** Hands what is left to read over to the system. */
+  leave: () => continueInBackground().catch(() => undefined),
 }));

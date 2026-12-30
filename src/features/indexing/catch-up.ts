@@ -1,4 +1,7 @@
+import { AppState } from 'react-native';
+
 import {
+  cancelBackgroundWork,
   drainResults,
   hasQueuedWork,
   processPending,
@@ -6,6 +9,7 @@ import {
   setQueue,
 } from '@engine';
 import { listPending, saveIndexResults, type Shown } from '@/db/screenshots';
+import { getSetting, setSetting } from '@/db/settings';
 import type { Database } from '@/db/types';
 import { canSeePhotos, getPhotoAccess } from '@/features/library/access';
 import { organizePending } from '@/features/organize/organize';
@@ -18,6 +22,12 @@ const BATCH = 20;
 
 /** Waits before reading goes on by itself after a problem or a hot phone, in milliseconds. */
 const RETRY_AFTER = [5_000, 15_000, 60_000, 120_000];
+
+/** Setting: when images that were only in iCloud were last tried again. */
+const LAST_CLOUD_TRY = 'cloud-try';
+const DAY = 24 * 60 * 60 * 1000;
+
+const isInBackground = () => AppState.currentState === 'background';
 
 /** Without access to photos, trying to read them would only mark them as unreadable. */
 const getReadable = async (): Promise<Shown> =>
@@ -50,7 +60,27 @@ async function processQueue(db: Database): Promise<void> {
       // Also after 0 or an error: the background worker takes turns and may have finished some.
       await save(db);
     }
-  } while (finished > 0);
+    // The system goes on instead. It waits while the battery is low.
+  } while (finished > 0 && !isInBackground());
+}
+
+/** Whether the system may have work of this app waiting. Nobody knows right after a start. */
+let isScheduled = true;
+
+/**
+ * Lets the system go on with reading while the app is away. Without anything left to read, it never
+ * wakes the app.
+ */
+export async function continueInBackground(): Promise<void> {
+  if (!(await hasQueuedWork())) return;
+  isScheduled = true;
+  await scheduleBackgroundWork();
+}
+
+async function stopBackgroundWork(): Promise<void> {
+  if (!isScheduled) return;
+  isScheduled = false;
+  await cancelBackgroundWork();
 }
 
 let retry: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +108,11 @@ const work = coalesce(async (db: Database, tries: number): Promise<void> => {
   } finally {
     const pause = RETRY_AFTER[tries];
     // Otherwise the rest would wait until the person leaves the app and comes back.
-    if (isUnfinished && pause !== undefined) {
+    if (!isUnfinished) {
+      await stopBackgroundWork().catch(() => undefined);
+    } else if (isInBackground()) {
+      await continueInBackground().catch(() => undefined);
+    } else if (pause !== undefined) {
       retry = setTimeout(() => void work(db, tries + 1).catch(() => undefined), pause);
     }
   }
@@ -97,8 +131,23 @@ export async function indexNewScreenshots(db: Database): Promise<void> {
   await catchUp(db);
 }
 
+/**
+ * iOS may have the images back that were only in iCloud. There can be thousands of them, so they are
+ * not tried again at every start.
+ */
+async function retryFromCloud(db: Database): Promise<void> {
+  const now = Date.now();
+  const last = Number((await getSetting(db, LAST_CLOUD_TRY)) ?? 0);
+  // A time that is still to come means that the clock was wrong.
+  if (last <= now && now - last < DAY) return;
+  const { changes } = await db.write((tx) =>
+    tx.runAsync('UPDATE screenshots SET status = 0 WHERE status = 3', []),
+  );
+  if (changes > 0) await setSetting(db, LAST_CLOUD_TRY, String(now));
+}
+
 export async function startIndexing(db: Database): Promise<void> {
-  await db.write((tx) => tx.runAsync('UPDATE screenshots SET status = 0 WHERE status = 3', []));
+  await retryFromCloud(db);
   await publishProgress(db, await getReadable());
-  await Promise.allSettled([scheduleBackgroundWork(), catchUp(db)]);
+  await catchUp(db).catch(() => undefined);
 }

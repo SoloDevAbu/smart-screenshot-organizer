@@ -85,9 +85,10 @@ function ruleOf(section: FlatSection, now: number): Rule {
     case 'trips':
       return {
         // A date without a year can be one that is still to come, if it seems to be older than the
-        // screenshot. Nobody can tell then.
+        // screenshot. Nobody can tell then. The "+" keeps SQLite from going through every date of
+        // the whole library for each ticket, instead of the few dates in it.
         where: `s.category = 'travel' AND s.taken_at < ?
-          AND (SELECT max(e.value) FROM entities e WHERE e.screenshot_id = s.id AND e.kind = 'date')
+          AND (SELECT max(e.value) FROM entities e WHERE e.screenshot_id = s.id AND +e.kind = 'date')
             BETWEEN strftime('%Y-%m-%d', s.taken_at / 1000, 'unixepoch', 'localtime') AND ?`,
         params: [now - 7 * DAY, localDay(now - 7 * DAY)],
         order: 's.taken_at DESC, s.id DESC',

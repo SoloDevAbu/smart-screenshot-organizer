@@ -51,6 +51,7 @@ interface NativeVault {
   moveOut(ids: string[]): Promise<MoveOutResult>;
   exportBackup(name: string): Promise<void>;
   pickBackup(): Promise<string>;
+  discardBackup(): Promise<void>;
   restoreBackup(uri: string, code: string): Promise<RestoreResult>;
   setScreenProtected(isProtected: boolean): Promise<void>;
   copySecret(text: string): Promise<void>;
@@ -100,6 +101,8 @@ export const moveOutOfVault = (ids: string[]) => native.moveOut(ids);
 /** Lets the person choose where to save one encrypted file with everything in the vault. */
 export const exportBackup = (name: string) => native.exportBackup(name);
 export const pickBackup = () => native.pickBackup();
+/** Call it when a chosen backup is not restored after all. iOS made a copy of the whole file. */
+export const discardBackup = () => native.discardBackup();
 export const restoreBackup = (uri: string, code: string) => native.restoreBackup(uri, code);
 
 /** Hides the app in the list of recent apps and, on Android only, from screenshots. */

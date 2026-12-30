@@ -60,6 +60,23 @@ adb logcat > "$RESULTS/scale-logcat.txt" &
 
 start_app
 wait_for $STOP_AT 900
+
+# Away from the screen, Android's own worker goes on, and does not wait for a network. The app only
+# finishes the batch it has begun.
+adb shell input keyevent HOME
+sleep 5
+constraints=$(background_constraints)
+echo "Reading in the background: $constraints"
+[ -n "$constraints" ] || fail 'Reading does not go on in the background'
+[[ $constraints != *CONNECTIVITY* ]] || fail 'Reading in the background waits for a network'
+count_waiting() { adb shell "cat /data/data/$APP_ID/files/screenshot-engine/results 2> /dev/null | wc -l"; }
+for _ in $(seq 30); do
+  [ "$(count_waiting)" -lt $((5 * BATCH)) ] || break
+  sleep 2
+done
+[ "$(count_waiting)" -ge $((5 * BATCH)) ] || fail "Only $(count_waiting) were read in the background"
+start_app
+wait_for $((STOP_AT + 200)) 120
 adb shell am force-stop "$APP_ID"
 before=$(count_done)
 echo "Stopped after $before of $TOTAL"
@@ -72,6 +89,9 @@ start_app
 wait_for $TOTAL 2400
 [ $peak -le $INDEXING_LIMIT_MB ] || fail "Indexing used $peak MB, the limit is $INDEXING_LIMIT_MB MB"
 echo "Peak memory while indexing: $peak MB"
+sleep 5
+constraints=$(background_constraints)
+[ -z "$constraints" ] || fail "Background work is still scheduled: $constraints"
 
 adb shell am force-stop "$APP_ID"
 peak=0
@@ -119,4 +139,19 @@ echo "Read only once: $kept of the $before from before the stop"
 size=$(du -sm build/app-db | cut -f1)
 echo "Database with text in every screenshot: $size MB"
 [ "$size" -le $DATABASE_LIMIT_MB ] || fail "With text, the database is $size MB, the limit is $DATABASE_LIMIT_MB MB"
+
+# People also delete screenshots in other apps, many at once.
+DELETED=2000
+put_database
+adb shell "cd /sdcard/Pictures/Screenshots && ls | head -$DELETED | xargs rm"
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
+start_app
+left= started=$SECONDS
+for _ in $(seq 60); do
+  left=$(query 'SELECT COUNT(*) FROM screenshots')
+  [ "$left" != $((TOTAL - DELETED)) ] || break
+  sleep 1
+done
+[ "$left" = $((TOTAL - DELETED)) ] || fail "After deleting $DELETED photos, $left screenshots are left"
+echo "Noticed $DELETED deleted photos $((SECONDS - started)) seconds after the start"
 if grep -E 'FATAL EXCEPTION|SQLITE_CORRUPT' "$RESULTS/scale-logcat.txt"; then exit 1; fi

@@ -70,7 +70,7 @@ export function SelectionBar({
   const [open, setOpen] = useState<OpenSheet | null>(null);
   const { selected, start, drop, stop } = selection;
   const ids = useMemo(() => [...(selected ?? [])], [selected]);
-  const library = useLibrary((state) => state.items);
+  const library = useLibrary((state) => state.revision);
 
   // Screenshots can disappear while they are selected, also when only a part of them was deleted.
   useEffect(() => {

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import {
   createVault,
+  discardBackup,
   exportBackup,
   getRecoveryCode,
   getVaultStatus,
@@ -187,6 +188,9 @@ export const useVault = create<VaultState>((set, get) => {
           set({ items: await loadItems() });
         }
       }),
-    cancelRestore: () => set({ backupUri: null, error: null }),
+    cancelRestore: () => {
+      set({ backupUri: null, error: null });
+      discardBackup().catch(() => undefined);
+    },
   };
 });

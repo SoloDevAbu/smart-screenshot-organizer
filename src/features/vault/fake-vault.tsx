@@ -126,6 +126,7 @@ export const pickBackup = async () => {
   await lockVault();
   return 'content://backup';
 };
+export const discardBackup = jest.fn(async () => undefined);
 export const restoreBackup = async (_uri: string, code: string) => {
   needOpen();
   checkCode(code);

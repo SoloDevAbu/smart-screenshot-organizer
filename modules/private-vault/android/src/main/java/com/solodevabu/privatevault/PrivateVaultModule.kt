@@ -151,6 +151,9 @@ class PrivateVaultModule : Module() {
 
     AsyncFunction("pickBackup") Coroutine { -> pick { openDocument.launch("*/*") }.toString() }
 
+    // Android opens the chosen file itself, so there is no copy.
+    AsyncFunction("discardBackup") { }
+
     AsyncFunction("restoreBackup") Coroutine { uri: String, code: String ->
       val result = io {
         VaultSession.withKey { key ->

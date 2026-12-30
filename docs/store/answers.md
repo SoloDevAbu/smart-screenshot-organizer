@@ -55,7 +55,7 @@ Google refuses, the app can still work with photos the user selects.
 **Describe your app's use of READ_MEDIA_IMAGES**
 
 ```text
-Smart Screenshot Organizer is a gallery and organizer for screenshots. Its core feature is to find all screenshots on the device, read their text on the device, sort them into categories and make them searchable. New screenshots are found automatically each time the app is opened. Reading their text can continue in the background. The app shows, organizes and, at the user's request, deletes them.
+Smart Screenshot Organizer is a gallery and organizer for screenshots. Its core feature is to find all screenshots on the device, read their text on the device, sort them into categories and make them searchable. New screenshots are found automatically each time the app is opened. Reading their text can continue in the background. The app asks for that only while screenshots are left to read. The app shows, organizes and, at the user's request, deletes them.
 ```
 
 **Why is the Android photo picker not enough?**
