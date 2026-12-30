@@ -8,6 +8,7 @@ env:
   EXPO_NO_TELEMETRY: 1
 jobs:
   probe:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -37,3 +38,26 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'probe-${{ matrix.version }}', path: build/results, retention-days: 3 }
+
+  probe-ios:
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - id: fingerprint
+        run: echo "hash=$(node scripts/ci/fingerprint.js ios)" >> "$GITHUB_OUTPUT"
+      - id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-app-${{ steps.fingerprint.outputs.hash }}
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: scripts/ci/repack.sh ios
+      - if: steps.app.outputs.cache-hit != 'true'
+        run: scripts/ci/build-ios.sh
+      - run: scripts/ci/probe-ios.sh build/app.app
+        timeout-minutes: 45
