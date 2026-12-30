@@ -85,6 +85,29 @@ step "Taking pictures with the largest text, in dark mode"
 xcrun simctl ui "$device" appearance dark
 xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
 run_with_driver .maestro/last/large-text.yaml || report_failure
+step "Looking for connections to the internet"
+xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios17.0-simulator" -fobjc-arc \
+  -framework Foundation -o build/connect scripts/ci/connect.m
+xcrun simctl spawn "$device" "$PWD/build/connect" || true
+sleep 3
+# Every connection gets a number, such as [C1]. The share extension belongs to the app.
+connections() {
+  xcrun simctl spawn "$device" log show --info --last "$1" --style compact --predicate \
+    "process IN {$2} AND subsystem IN {\"com.apple.network\", \"com.apple.CFNetwork\"}" |
+    tee "$RESULTS/network.txt" | grep -E '\[C[0-9]+' || true
+}
+if [ -z "$(connections 2m '"connect"')" ]; then
+  echo "::error::The log does not show connections, so this check says nothing"
+  cut -c1-300 "$RESULTS/network.txt" | head -40
+  exit 1
+fi
+connections 60m '"ScreenshotOrganizer", "ShareExtension"' > "$RESULTS/connections.txt"
+echo "The app wrote $(wc -l < "$RESULTS/network.txt") lines about networking"
+if [ -s "$RESULTS/connections.txt" ]; then
+  echo "::error::The app connected to something"
+  cut -c1-300 "$RESULTS/connections.txt" | head -40
+  exit 1
+fi
 log_images
 check_viewer_image
 step "Looking for the moved screenshot in the app's files"
